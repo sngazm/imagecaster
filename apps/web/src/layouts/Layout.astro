@@ -62,7 +62,14 @@ const isEpisodes = !isAbout && !isSearch;
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={plainDescription} />
     {absoluteOgImage && <meta name="twitter:image" content={absoluteOgImage} />}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {/* パイナポとおさる。SSG なのでビルドで選ぶと全員同じになる。開くたびにブラウザで選ぶ */}
+    <link rel="icon" type="image/png" href="/favicon-pineapple.png" id="favicon" />
+    <script is:inline>
+      (function pickFavicon() {
+        const icons = ['/favicon-pineapple.png', '/favicon-monkey.png'];
+        document.getElementById('favicon').href = icons[Math.floor(Math.random() * icons.length)];
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
