@@ -8,7 +8,7 @@ export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
 /** 見た目を変えたら上げる。SNS 側のキャッシュを外すために URL に混ぜる */
-export const OG_DESIGN_VERSION = 2;
+export const OG_DESIGN_VERSION = 3;
 
 export interface OgCard {
   /** 上に小さく出す。エピソード番号など */
