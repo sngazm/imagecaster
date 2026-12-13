@@ -49,23 +49,25 @@ function h(type: string, style: Record<string, unknown>, children?: unknown, ext
 // フォント
 // ---------------------------------------------------------------------------
 
-type SatoriFont = { name: string; data: Buffer; weight: 500 | 700 | 900; style: "normal" };
+type Weight = 500 | 700 | 900;
+type SatoriFont = { name: string; data: Buffer; weight: Weight; style: "normal" };
+
+const require = createRequire(import.meta.url);
+const fontFile = (name: string) => require.resolve(`@fontsource/noto-sans-jp/files/${name}`);
 
 let fontsPromise: Promise<SatoriFont[]> | null = null;
 
 function loadFonts(): Promise<SatoriFont[]> {
   if (!fontsPromise) {
-    const require = createRequire(import.meta.url);
-    const load = async (subset: string, weight: 500 | 700 | 900): Promise<SatoriFont> => ({
-      name: FONT,
+    const load = async (subset: string, weight: Weight): Promise<SatoriFont> => ({
+      name: subset === "japanese" ? FONT : `${FONT} ${subset}`,
       // satori は woff2 を読めないので woff
-      data: await readFile(
-        require.resolve(`@fontsource/noto-sans-jp/files/noto-sans-jp-${subset}-${weight}-normal.woff`)
-      ),
+      data: await readFile(fontFile(`noto-sans-jp-${subset}-${weight}-normal.woff`)),
       weight,
       style: "normal",
     });
-    // 同じ名前で並べると、前のファイルに無い字を後ろのファイルから探す
+    // satori は 1 つの名前につき太さの合う 1 ファイルしか見ない。無い字は「別の名前」の
+    // フォントから探すので、japanese 以外は名前を分けて並べる
     fontsPromise = Promise.all([
       load("japanese", 700),
       load("latin", 700),
@@ -75,6 +77,71 @@ function loadFonts(): Promise<SatoriFont[]> {
     ]);
   }
   return fontsPromise;
+}
+
+/**
+ * japanese のファイルに入っていない記号を、番号つきの分割ファイルから足す
+ *
+ * fontsource の japanese は Google Fonts の切り分けで、→ ← ★ ♪ ※ ～ ① ● などの
+ * よく使う記号が入っていない（番号つきの分割ファイルにだけある）。無い字は satori が
+ * 描けず文字化けするので、カードの文字を含む分割ファイルを、どれが入っているかを
+ * CSS の unicode-range で調べて後ろに足す。
+ */
+type Slice = { file: string; ranges: Array<[number, number]> };
+const slicesByWeight = new Map<Weight, Promise<Slice[]>>();
+const sliceData = new Map<string, Promise<Buffer>>();
+
+function loadSlices(weight: Weight): Promise<Slice[]> {
+  let slices = slicesByWeight.get(weight);
+  if (!slices) {
+    slices = readFile(require.resolve(`@fontsource/noto-sans-jp/${weight}.css`), "utf8").then((css) =>
+      parseSlices(css, weight)
+    );
+    slicesByWeight.set(weight, slices);
+  }
+  return slices;
+}
+
+export function parseSlices(css: string, weight: number): Slice[] {
+  const slices: Slice[] = [];
+  const pattern = new RegExp(
+    `noto-sans-jp-(\\d+)-${weight}-normal\\.woff2[^}]*?unicode-range:\\s*([^;]+);`,
+    "g"
+  );
+  for (const m of css.matchAll(pattern)) {
+    const ranges = m[2].split(",").map((part): [number, number] => {
+      const [from, to] = part.trim().replace(/^U\+/i, "").split("-");
+      const start = parseInt(from, 16);
+      return [start, to ? parseInt(to, 16) : start];
+    });
+    slices.push({ file: `noto-sans-jp-${m[1]}-${weight}-normal.woff`, ranges });
+  }
+  return slices;
+}
+
+async function fallbackFonts(text: string): Promise<SatoriFont[]> {
+  const codes = new Set<number>();
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    // ASCII・かな・よく使う漢字は japanese / latin にある
+    if (code >= 0x80) codes.add(code);
+  }
+  if (codes.size === 0) return [];
+  const fonts: SatoriFont[] = [];
+  for (const weight of [700, 500, 900] as const) {
+    for (const slice of await loadSlices(weight)) {
+      const hit = [...codes].some((c) => slice.ranges.some(([a, b]) => a <= c && c <= b));
+      if (!hit) continue;
+      let data = sliceData.get(slice.file);
+      if (!data) {
+        data = readFile(fontFile(slice.file));
+        sliceData.set(slice.file, data);
+      }
+      // 名前を分けないと satori は探しに来ない（loadFonts のコメント）
+      fonts.push({ name: `${FONT} ${slice.file}`, data: await data, weight, style: "normal" });
+    }
+  }
+  return fonts;
 }
 
 // ---------------------------------------------------------------------------
@@ -449,7 +516,8 @@ function truncate(text: string, maxEm: number): string {
 }
 
 export async function renderOgImage(card: OgCard): Promise<Buffer> {
-  const fonts = await loadFonts();
+  const text = [card.eyebrow, card.title, card.subtitle, card.label, card.meta].filter(Boolean).join("");
+  const fonts = [...(await loadFonts()), ...(await fallbackFonts(text))];
 
   let artwork: Artwork | null = null;
   for (const url of card.artworkUrls) {
