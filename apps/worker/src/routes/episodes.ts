@@ -157,7 +157,7 @@ episodes.post("/", async (c) => {
     publishAt: body.publishAt ?? null,
     publishedAt: null,
     blueskyPostText: body.blueskyPostText ?? null,
-    blueskyPostEnabled: body.blueskyPostEnabled ?? false,
+    blueskyPostEnabled: body.blueskyPostEnabled ?? true,
     blueskyPostedAt: null,
     referenceLinks: body.referenceLinks ?? [],
     applePodcastsUrl: null,

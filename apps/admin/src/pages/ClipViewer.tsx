@@ -40,6 +40,11 @@ const SPEEDS = [1, 1.1, 1.2, 1.3, 1.5];
 /** 保存を待つ時間。打っている最中に 1 字ごとに送らない */
 const SAVE_DELAY_MS = 800;
 
+/** 予定の時刻を過ぎているか。過ぎていれば次の巡回（5 分おき）で出る */
+function isPast(iso: string): boolean {
+  return Date.parse(iso) <= Date.now();
+}
+
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -549,7 +554,9 @@ function Approval({
           {clip.status === "approved" && "OK を出しました。手元の道具が拾って描きます（1 時間おきに見にきます）。"}
           {clip.status === "rendered" &&
             (clip.publishAt
-              ? `描き終わりました。${new Date(clip.publishAt).toLocaleString("ja-JP")} に投稿します。`
+              ? isPast(clip.publishAt)
+                ? `描き終わりました。予定の ${new Date(clip.publishAt).toLocaleString("ja-JP")} を過ぎているので、5 分以内に投稿します。`
+                : `描き終わりました。${new Date(clip.publishAt).toLocaleString("ja-JP")} に投稿します。`
               : "描き終わりました。投稿の予定はありません。")}
           {clip.status === "rejected" && "ボツにしました。"}
         </p>
@@ -711,7 +718,9 @@ function Posts({
                     {post.error
                       ? `${post.error}（${post.attempts ?? 0}/${CLIP_POST_MAX_ATTEMPTS} 回）`
                       : clip.publishAt
-                        ? "時刻になったら出します"
+                        ? isPast(clip.publishAt)
+                          ? "予定の時刻を過ぎたので、5 分以内に出します"
+                          : "時刻になったら出します"
                         : "投稿の予定がありません"}
                   </span>
                   {gaveUp && (

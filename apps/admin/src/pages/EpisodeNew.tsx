@@ -22,7 +22,7 @@ export default function EpisodeNew() {
   const [skipTranscription, setSkipTranscription] = useState(false);
   const [publishAt, setPublishAt] = useState<string>("");
   const [blueskyPostText, setBlueskyPostText] = useState("{{TITLE}}\n{{EPISODE_URL}}");
-  const [blueskyPostEnabled, setBlueskyPostEnabled] = useState(false);
+  const [blueskyPostEnabled, setBlueskyPostEnabled] = useState(true);
   const [referenceLinks, setReferenceLinks] = useState<ReferenceLink[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
