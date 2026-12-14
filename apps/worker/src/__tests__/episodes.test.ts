@@ -25,6 +25,14 @@ async function createTestEpisode(data: {
 }
 
 describe("Episodes API - CRUD Operations", () => {
+  describe("POST /api/episodes", () => {
+    it("Bluesky への投稿は既定でオンになる", async () => {
+      const { id } = await createTestEpisode({ title: "Bluesky default" });
+      const detail = await (await SELF.fetch(`http://localhost/api/episodes/${id}`)).json();
+      expect(detail.blueskyPostEnabled).toBe(true);
+    });
+  });
+
   describe("PUT /api/episodes/:id", () => {
     it("updates episode title and description", async () => {
       const { id } = await createTestEpisode({
