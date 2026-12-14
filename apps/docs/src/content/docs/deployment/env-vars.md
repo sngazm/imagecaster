@@ -44,6 +44,8 @@ sidebar:
 | `SPOTIFY_CLIENT_ID` | Spotify Client ID（Spotify 連携用） |
 | `SPOTIFY_CLIENT_SECRET` | Spotify Client Secret（Spotify 連携用） |
 
+Bluesky の 2 つは 1Password に置いておけば `scripts/set-bluesky-secret.sh` で入れ替えられる（項目は `OP_BLUESKY_ITEM` で指定、既定は `op://Private/Bluesky imagecaster`。username と password を読む）。
+
 ### 開発用
 
 | 変数名 | 説明 |
