@@ -11,10 +11,14 @@
  *
  *   node scripts/discord.mjs setup
  *       Bot の名前、招待 URL、入っているサーバーとテキストチャンネルの一覧を出す
- *   node scripts/discord.mjs post "本文" [--file a.mp4 ...] [--channel ID] [--thread ID]
- *       報告を 1 件流す。ファイルを付けられる（合計 10MB まで: Bot の上限）
+ *   node scripts/discord.mjs thread <回番号> [--channel ID]
+ *       その回のスレッド（名前は「#297」）の id を出す。無ければ立てる
+ *   node scripts/discord.mjs post "本文" [--file a.mp4 ...] [--channel ID] [--thread ID | --episode 回番号]
+ *       報告を 1 件流す。ファイルを付けられる（合計 10MB まで: Bot の上限）。
+ *       --episode を付けると、その回のスレッドに流す（無ければ立てる）
  *   node scripts/discord.mjs candidates <data.json> <audioDir> [--state out.json] [--title 見出し]
- *       削除候補を 1 回分、スレッドにまとめて流す。data.json は削除候補の確認画面と同じ形
+ *       削除候補を 1 回分、その回のスレッドに流す（下準備の報告と同じスレッド。無ければ立てる）。
+ *       data.json は削除候補の確認画面と同じ形
  *       （{ep, cands:[{id, reason, s, e, rec, lines:[{sp,t,cut}]}]}）、音声は
  *       <audioDir>/{id}_before.mp3 と {id}_after.mp3。流したメッセージの id を state に控える
  *   node scripts/discord.mjs decisions <state.json>
@@ -97,6 +101,43 @@ function clip(s) {
   return s.length > CONTENT_LIMIT ? `${s.slice(0, CONTENT_LIMIT - 1)}…` : s;
 }
 
+/** 回ごとのスレッドの名前。「0297」「#297」「297」はどれも「#297」にそろえる */
+export function episodeThreadName(ep) {
+  const n = String(ep).replace(/^#/, "").replace(/^0+(?=\d)/, "");
+  if (!/^\d+$/.test(n)) throw new Error(`回番号が数字ではありません: ${ep}`);
+  return `#${n}`;
+}
+
+/**
+ * その回のスレッドを探し、無ければ立てる。下準備の報告も削除候補も、回ごとにここへ流す。
+ * 開いているスレッドと、アーカイブされた公開スレッドの両方から名前で探す
+ * （アーカイブされたスレッドは、Bot が書き込めば開き直る）。
+ */
+export async function episodeThread(channelId, ep, fetchImpl = fetch) {
+  const name = episodeThreadName(ep);
+  const ch = await api("GET", `/channels/${channelId}`, {}, fetchImpl);
+  const active = await api("GET", `/guilds/${ch.guild_id}/threads/active`, {}, fetchImpl);
+  const found = (active.threads ?? []).find((t) => t.parent_id === channelId && t.name === name);
+  if (found) return { id: found.id, name, created: false };
+  let before;
+  for (;;) {
+    const q = before ? `?limit=100&before=${encodeURIComponent(before)}` : "?limit=100";
+    const page = await api("GET", `/channels/${channelId}/threads/archived/public${q}`, {}, fetchImpl);
+    const hit = (page.threads ?? []).find((t) => t.name === name);
+    if (hit) return { id: hit.id, name, created: false };
+    if (!page.has_more || (page.threads ?? []).length === 0) break;
+    before = page.threads[page.threads.length - 1].thread_metadata?.archive_timestamp;
+    if (!before) break;
+  }
+  const t = await api(
+    "POST",
+    `/channels/${channelId}/threads`,
+    { json: { name, type: 11, auto_archive_duration: 10080 } },
+    fetchImpl
+  );
+  return { id: t.id, name, created: true };
+}
+
 function mmss(sec) {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -171,9 +212,16 @@ function channel(args) {
   return c;
 }
 
+async function cmdThread(args) {
+  const [ep] = positional(args);
+  if (!ep) throw new Error("回番号がありません");
+  console.log(JSON.stringify(await episodeThread(channel(args), ep)));
+}
+
 async function cmdPost(args) {
   const [text] = positional(args);
-  const target = opt(args, "--thread")[0] ?? channel(args);
+  const ep = opt(args, "--episode")[0];
+  const target = opt(args, "--thread")[0] ?? (ep ? (await episodeThread(channel(args), ep)).id : channel(args));
   const msg = await send(target, text ?? "", opt(args, "--file"));
   console.log(JSON.stringify({ channel: target, message: msg.id }));
 }
@@ -189,10 +237,9 @@ async function cmdCandidates(args) {
     CHOICES.map((c) => `${c.emoji} ${c.label}`).join("　"),
     "細かい指示は、その候補への返信で書いてください。",
   ].join("\n");
-  const head = await send(ch, intro);
-  const thread = await api("POST", `/channels/${ch}/messages/${head.id}/threads`, {
-    json: { name: title.slice(0, 100), auto_archive_duration: 10080 },
-  });
+  // 下準備の報告と同じ、その回のスレッドに流す
+  const thread = await episodeThread(ch, data.ep);
+  const head = await send(thread.id, intro);
   const state = { ep: data.ep, channel: ch, thread: thread.id, head: head.id, cands: [] };
   for (const c of data.cands) {
     const files = [`${audioDir}/${c.id}_before.mp3`, `${audioDir}/${c.id}_after.mp3`];
@@ -220,6 +267,9 @@ async function cmdDecisions(args) {
     if (page.length < 100) break;
     before = page[page.length - 1].id;
   }
+  // 同じスレッドには下準備の報告なども入っているので、削除候補の見出しより後の発言だけを見る
+  const since = state.head ? BigInt(state.head) : 0n;
+  const recent = all.filter((m) => BigInt(m.id) > since);
   const result = [];
   for (const c of state.cands) {
     const reactions = [];
@@ -230,14 +280,14 @@ async function cmdDecisions(args) {
       );
       reactions.push({ v: choice.v, users: users.filter((u) => u.id !== me.id).map((u) => u.global_name ?? u.username) });
     }
-    const replies = all
+    const replies = recent
       .filter((m) => m.message_reference?.message_id === c.message && m.author.id !== me.id)
       .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
       .map((m) => ({ author: m.author.global_name ?? m.author.username, content: m.content }));
     result.push({ ep: state.ep, id: c.id, ...decide(reactions, replies) });
   }
   // 返信でない発言（全体への指示）もまとめて渡す
-  const general = all
+  const general = recent
     .filter((m) => m.author.id !== me.id && !state.cands.some((c) => c.message === m.message_reference?.message_id))
     .filter((m) => m.type === 0 || m.type === 19)
     .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
@@ -248,10 +298,11 @@ async function cmdDecisions(args) {
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "setup") return cmdSetup();
+  if (cmd === "thread") return cmdThread(args);
   if (cmd === "post") return cmdPost(args);
   if (cmd === "candidates") return cmdCandidates(args);
   if (cmd === "decisions") return cmdDecisions(args);
-  console.error("使い方: node scripts/discord.mjs setup | post | candidates | decisions（先頭のコメントを参照）");
+  console.error("使い方: node scripts/discord.mjs setup | thread | post | candidates | decisions（先頭のコメントを参照）");
   process.exit(2);
 }
 
