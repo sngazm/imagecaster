@@ -38,6 +38,7 @@ pnpm test
 | `discord.test.ts` | Discord への新着エピソードの告知（ページが出るまで待つ、失敗のやり直しと諦め、初めての公開だけ） |
 | `patreon.test.ts` | Patreon の投稿の告知（署名の検証、二重の告知の防止、id だけでも出せる） |
 | `review-cards.test.ts` | 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる） |
+| `editing.test.ts` | 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range） |
 | `audio.test.ts` | 音声処理 |
 | `podcast.test.ts` | Podcast メタデータ |
 | `feed.test.ts` | RSS フィード生成 |

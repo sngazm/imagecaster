@@ -81,6 +81,7 @@ pnpm test
   - `bluesky.test.ts` - エピソードの Bluesky への投稿（ページが出てから、OGP 画像を付けて出す）
   - `discord.test.ts` / `patreon.test.ts` - Discord への告知（新着エピソード・Patreon の投稿）
   - `review-cards.test.ts` - 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる）
+  - `editing.test.ts` - 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range）
 
 ### 新機能追加時
 
@@ -203,6 +204,20 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 ※ 人が確認した結果はカード（review-cards.json）に残す。修正規則は取り直しで失効するが、確認した
 文面は消えないので、前回の判断を添えてカードが戻る。詳細は `apps/docs/.../api/review-cards.md`
 
+### Editing（荒編集の前の削除候補）
+| Method | Path | 説明 |
+|--------|------|------|
+| GET | /api/editing | 候補がある回の一覧 |
+| GET | /api/editing/:ep | 候補・決めた結果・全体メモ（:ep は回の番号） |
+| PUT | /api/editing/:ep/candidates | 候補を置く（手元から。決めた結果は残す） |
+| PUT | /api/editing/:ep/audio/:name | 候補の音声を置く |
+| GET | /api/editing/:ep/audio/:name | 候補の音声（Range 対応） |
+| PUT | /api/editing/:ep/decisions/:id | 1 件決める（cut / keep / adjust / null とメモ） |
+| PUT | /api/editing/:ep/note | 回全体のメモ |
+
+※ R2 は公開ドメインから読めるので、置き場所は `editing/{ep}-{token}/`（token は推測できない乱数）。
+詳細は `apps/docs/.../api/editing.md`
+
 ### Settings
 | Method | Path | 説明 |
 |--------|------|------|
@@ -278,6 +293,8 @@ podcast-bucket/
 │               ├── meta.json    # 状態・版の一覧・投稿の予定と結果
 │               ├── draft.json   # 下書き（プレビューと編集の対象）
 │               └── v{n}/        # portrait.mp4 / landscape.mp4 / square.mp4 / draft.json / manifest.json
+├── editing/
+│   └── {ep}-{token}/       # 荒編集の前の削除候補（candidates.json / decisions.json / audio/）
 ├── templates.json          # テンプレート一覧
 ├── index.json              # エピソード一覧 + Podcast設定
 ├── feed.xml                # RSSフィード

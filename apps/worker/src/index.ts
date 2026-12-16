@@ -18,6 +18,7 @@ import { handleClipPosts, registerPoster } from "./services/clip-posts";
 import { postClipToBluesky } from "./services/clip-post-bluesky";
 import { postClipToInstagram } from "./services/clip-post-instagram";
 import { reviewCards, pendingReviewCards } from "./routes/review-cards";
+import { editing } from "./routes/editing";
 import { getIndex, saveIndex, findEpisodeBySlug, saveEpisodeMeta, syncPublishedIndex } from "./services/r2";
 import { regenerateFeed } from "./services/feed";
 import { queueBlueskyPost, handleBlueskyPosts } from "./services/bluesky";
@@ -204,6 +205,9 @@ api.route("/episodes", transcriptionEpisodes);
 // 確認カード（人が音声を聞いて決める箇所）
 api.route("/episodes", reviewCards);
 api.route("/review-cards", pendingReviewCards);
+
+// 編集の削除候補（荒編集の前の取捨選択）
+api.route("/editing", editing);
 
 // 切り抜き動画のルートをマウント（/api/episodes/:id/clips/* の形式）
 api.route("/episodes", clips);

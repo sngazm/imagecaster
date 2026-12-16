@@ -63,9 +63,10 @@ function useShellData() {
   return { title, websiteUrl, review };
 }
 
-function useActiveSection(): "episodes" | "review" | "settings" {
+function useActiveSection(): "episodes" | "review" | "editing" | "settings" {
   const { pathname } = useLocation();
   if (pathname.startsWith("/settings")) return "settings";
+  if (pathname.startsWith("/editing")) return "editing";
   if (/^\/episodes\/[^/]+\/review/.test(pathname)) return "review";
   return "episodes";
 }
@@ -104,6 +105,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <NavLink to={reviewTo} className={`topnav-link ${active === "review" ? "active" : ""}`}>
                 <span>確認</span>
                 {review.count > 0 && <span className="nav-count">{review.count}</span>}
+              </NavLink>
+              <NavLink to="/editing" className={`topnav-link ${active === "editing" ? "active" : ""}`}>
+                <span>編集</span>
               </NavLink>
               <NavLink to="/settings" className={`topnav-link ${active === "settings" ? "active" : ""}`}>
                 <span>設定</span>
@@ -160,6 +164,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span>
             確認{review.count > 0 && <span className="nav-count ml-1">{review.count}</span>}
           </span>
+        </NavLink>
+        <NavLink to="/editing" className={`bottom-tab ${active === "editing" ? "active" : ""}`}>
+          編集
         </NavLink>
         <NavLink to="/settings" className={`bottom-tab ${active === "settings" ? "active" : ""}`}>
           設定
