@@ -1,11 +1,11 @@
-"""管理画面で「送信」された回の荒編集を作り、収録フォルダに置いて Discord の回のスレッドに知らせる。
+"""管理画面で「送信」された回の粗編集を作り、収録フォルダに置いて Discord の回のスレッドに知らせる。
 
-  python3 build.py pending        送信されて荒編集待ちの回
+  python3 build.py pending        送信されて粗編集待ちの回
   python3 build.py plan EP        その回の切る区間を出す（/tmp/roughcut/EP/cuts.json）。
                                   「範囲を直す」やメモがあれば、読んで直す必要があると表示する
   python3 build.py make EP [--cuts cuts.json]
-                                  荒編集を作って Nextcloud に置き、Discord に知らせ、管理画面に結果を付ける
-  python3 build.py run            荒編集待ちを順に。人の判断が要らない回はそのまま作る。
+                                  粗編集を作って Nextcloud に置き、Discord に知らせ、管理画面に結果を付ける
+  python3 build.py run            粗編集待ちを順に。人の判断が要らない回はそのまま作る。
                                   要る回は NEEDS_JUDGMENT と出して作らない（読んで cuts を直してから make）
 
 環境変数: CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET（管理 API）、NEXTCLOUD_*、
@@ -47,7 +47,7 @@ def put_file(ep, name, body):
 
 
 def event(type_, ep, data):
-    """出来事を積む（失敗しても荒編集は済んでいるので投げない。見回りが拾い直す）"""
+    """出来事を積む（失敗しても粗編集は済んでいるので投げない。見回りが拾い直す）"""
     url = API.rsplit('/editing', 1)[0] + '/events'
     h = {'CF-Access-Client-Id': os.environ['CF_ACCESS_CLIENT_ID'],
          'CF-Access-Client-Secret': os.environ['CF_ACCESS_CLIENT_SECRET'],
@@ -97,7 +97,7 @@ def notify(ep, text):
         th = episode_thread(ep)
         if th:
             discord('POST', f'/channels/{th}/messages', {'content': text[:2000], 'allowed_mentions': {'parse': []}})
-    except Exception as e:  # 知らせが届かなくても荒編集は置けている
+    except Exception as e:  # 知らせが届かなくても粗編集は置けている
         print(f'Discord に流せませんでした: {e}', file=sys.stderr)
 
 
@@ -178,20 +178,20 @@ def make(ep, cuts_file=None):
         length = info['ed_start'] + ferrite.ED_LEN / U
         cut_s = sum(e - s for _, s, e in cuts)
         folder = src['dir'].rsplit('/', 1)[-1]
-        msg = (f"#{ep} の荒編集ができました: `{stem} — Archive.zip`（収録フォルダ {folder}）\n"
-               f"切った候補 {len(cuts)} 件（約 {cut_s / 60:.1f} 分）、荒編集の長さ {int(length // 60)}:{int(length % 60):02d}。"
+        msg = (f"#{ep} の粗編集ができました: `{stem} — Archive.zip`（収録フォルダ {folder}）\n"
+               f"切った候補 {len(cuts)} 件（約 {cut_s / 60:.1f} 分）、粗編集の長さ {int(length // 60)}:{int(length % 60):02d}。"
                f"Ferrite で開いて確かめてください。\n候補と選択: {ADMIN}/editing/{ep}")
         api('PUT', f'/{ep}/build', {'submittedAt': sub, 'status': 'done', 'file': dest,
                                      'message': f'切った候補 {len(cuts)} 件、長さ {int(length // 60)}:{int(length % 60):02d}'})
         notify(ep, msg)
-        # 切った区間を残す（荒編集の後の文字起こしを作るのに使う。edited_transcript.py）
+        # 切った区間を残す（粗編集の後の文字起こしを作るのに使う。edited_transcript.py）
         put_file(ep, 'cuts.json', json.dumps(cuts).encode())
-        # メインエージェントに「荒編集ができた」を渡す。同じ実行の中で続けて拾うので起こさない
+        # メインエージェントに「粗編集ができた」を渡す。同じ実行の中で続けて拾うので起こさない
         event('roughcut.done', ep, {'file': dest, 'submittedAt': sub})
         print(msg)
     except Exception as e:
         api('PUT', f'/{ep}/build', {'submittedAt': sub, 'status': 'failed', 'message': str(e)[:500]})
-        notify(ep, f'#{ep} の荒編集を作れませんでした: {str(e)[:300]}')
+        notify(ep, f'#{ep} の粗編集を作れませんでした: {str(e)[:300]}')
         raise
 
 
@@ -208,7 +208,7 @@ def main():
     elif cmd == 'run':
         eps = api('GET', '/pending')['episodes']
         if not eps:
-            print('荒編集待ちはありません')
+            print('粗編集待ちはありません')
         for x in eps:
             ep = x['ep']
             if x.get('build', {}).get('status') == 'building' and x['build']['submittedAt'] == x['submittedAt']:

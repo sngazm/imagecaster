@@ -20,7 +20,7 @@ Worker・管理画面・手元の道具が「何が起きたか」を積み、�
 | `recording.found` | エージェント（見回り） | 新しい収録 WAV（`ep`） |
 | `rx.done` | エージェント | RX の書き出しが揃った（`ep`） |
 | `editing.submitted` | Worker（`POST /api/editing/:ep/submit`） | 削除候補の送信（`ep`、`data.submittedAt`） |
-| `roughcut.done` | エージェント（`scripts/roughcut/build.py make`） | 荒編集を置いた（`ep`、`data.file`）。次は新しい回の下書きと参考リンクの候補 |
+| `roughcut.done` | エージェント（`scripts/roughcut/build.py make`） | 粗編集を置いた（`ep`、`data.file`）。次は新しい回の下書きと参考リンクの候補 |
 | `episode.audio_uploaded` | （予約） | 完成版の音声 |
 | `transcription.completed` | Worker（文字起こし完了通知） | `episodeId` |
 | `episode.published` | Worker（予約公開・文字起こし完了時の公開） | `episodeId` |

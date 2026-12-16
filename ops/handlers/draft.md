@@ -1,17 +1,17 @@
 # roughcut.done → 新しい回の下書き（参考リンクの候補つき）
 
-荒編集ができた時点で、Imagecaster に新しい回を下書きとして作り、参考リンクの候補を入れておく。
+粗編集ができた時点で、Imagecaster に新しい回を下書きとして作り、参考リンクの候補を入れておく。
 あずまさんの依頼（12/16）: 「編集が終わったタイミングで、参考リンクが入った状態で下書き保存されているようにしたい」。
 概要文はまだ作らない。
 
-`roughcut.done` は `scripts/roughcut/build.py make` が荒編集を置いたあとに積む（`data.file` に置いたアーカイブ）。
+`roughcut.done` は `scripts/roughcut/build.py make` が粗編集を置いたあとに積む（`data.file` に置いたアーカイブ）。
 
 ## 手順
 
-1. 荒編集の上の文字起こしを作る:
+1. 粗編集の上の文字起こしを作る:
    `cd scripts/roughcut && python3 edited_transcript.py <回> --put > /tmp/draft/<回>.txt`
-   収録の文字起こし（ElevenLabs Scribe）から、荒編集で切った区間（`files/cuts.json`）の発言を落としたもの。
-   管理 API の `files/edited_transcript.json` にも置かれる。時刻は荒編集の上での目安。
+   収録の文字起こし（ElevenLabs Scribe）から、粗編集で切った区間（`files/cuts.json`）の発言を落としたもの。
+   管理 API の `files/edited_transcript.json` にも置かれる。時刻は粗編集の上での目安。
 2. 回が無ければ下書きを作る。`GET /api/episodes/<回>` が 404 なら
    `POST /api/episodes` に `{"title": "#<回>", "slug": "<回>", "publishAt": null}`。
    既にあれば **作り直さない・題名などを書き換えない**（あずまさんが先に作っていることがある）。

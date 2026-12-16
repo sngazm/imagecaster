@@ -2,7 +2,7 @@
 
 使い方: python3 push.py EP OUTDIR [--parts parts.json --dir NEXTCLOUD_DIR] [--decisions decisions.json]
 
---parts / --dir を付けると、荒編集を作るときに要る素材の在りか（source）を候補に入れ、
+--parts / --dir を付けると、粗編集を作るときに要る素材の在りか（source）を候補に入れ、
 文字起こし（parts.json の stt）を files/stt_{part}_{speaker}.json に置く（scripts/roughcut/build.py が読む）。
 NEXTCLOUD_DIR は収録フォルダ（例: 2020_ImageCast/record/record_2026/2026-12-15）。
 decisions.json: {"1": {"v": "cut", "note": ""}, ...}（引っ越しなど、決定を一緒に載せるとき）

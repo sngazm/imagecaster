@@ -1,4 +1,4 @@
-"""荒編集の Ferrite アーカイブを作る（テンプレート cast_02 を土台にする。複数ファイルの回にも対応）。
+"""粗編集の Ferrite アーカイブを作る（テンプレート cast_02 を土台にする。複数ファイルの回にも対応）。
 usage: ferrite.py EP AZUMA_MP3 TETTOU_MP3 OUTDIR [--stt-az a.json --stt-te t.json] [--cuts cuts.json]
 - トラック・ダッキング・BGM はテンプレートのまま。声のクリップには 100ms のフェード。
 - タイトルコール「ImageCast」を二人で揃える（鉄塔さんを 40ms 後ろに）。

@@ -41,7 +41,7 @@ podcast-bucket/
                     └── manifest.json # 画像の出どころ
 ```
 
-荒編集の前の取捨選択は、エピソードとは別に `editing/{回の番号}-{token}/` に置きます
+粗編集の前の取捨選択は、エピソードとは別に `editing/{回の番号}-{token}/` に置きます
 （`candidates.json` / `decisions.json` / `build.json` / `audio/` / `files/`）。公開ドメインから一覧が取れないことを頼りに、
 推測できない token を名前に混ぜています。詳しくは [編集の削除候補 API](/api/editing/) を参照してください。
 
