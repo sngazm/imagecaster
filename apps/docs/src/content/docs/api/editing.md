@@ -82,8 +82,8 @@ interface EditingDecision {
 
 ## 送信してから荒編集ができるまで
 
-1. 管理画面で「送信して荒編集を作る」を押す（`POST /submit`。`decisions.json` に `submittedAt` が付く）
-2. 手元の定期実行が `GET /pending` で拾い、`scripts/roughcut/build.py` で荒編集を作る。
+1. 管理画面で「送信して荒編集を作る」を押す（`POST /submit`。`decisions.json` に `submittedAt` が付く。同時に `editing.submitted` の[出来事](/api/events/)が積まれ、メインエージェントがすぐ起こされる）
+2. メインエージェント（`ops/handlers/roughcut.md`）が拾い、`scripts/roughcut/build.py` で荒編集を作る。
    「切る」の候補を切り、「範囲を直す」やメモがあれば読んで区間を直してから作る
 3. できたアーカイブを Nextcloud の収録フォルダに `0xxx_rough — Archive.zip` で置く（上書きしない。あれば `_2`）
 4. Discord の #編集 の回のスレッド（「#296」）に知らせ、`PUT /build` で管理画面に結果を出す

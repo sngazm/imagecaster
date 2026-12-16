@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { recordEvent } from "../services/events";
 import type {
   Env,
   CreateEpisodeRequest,
@@ -546,6 +547,12 @@ episodes.post("/:id/transcription-complete", async (c) => {
     await syncPublishedIndex(c.env, meta);
     if (firstPublished) {
       await queueDiscordAnnouncement(c.env, meta.id);
+    }
+    if (meta.transcribeStatus === "completed") {
+      await recordEvent(c.env, { type: "transcription.completed", episodeId: meta.id, by: "worker" });
+    }
+    if (firstPublished) {
+      await recordEvent(c.env, { type: "episode.published", episodeId: meta.id, by: "worker" });
     }
 
     // 公開された場合はフィード再生成を予約する。

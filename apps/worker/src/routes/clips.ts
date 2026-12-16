@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { recordEvent } from "../services/events";
 import type {
   Env,
   ClipDraft,
@@ -504,8 +505,17 @@ clips.put("/:id/clips/:clipId/status", async (c) => {
     clip.approvedRevision = null;
   }
 
+  const wasApproved = clip.status === "approved";
   clip.status = body.status;
   await saveClip(c.env, meta.storageKey, clip);
+  if (body.status === "approved" && !wasApproved) {
+    await recordEvent(c.env, {
+      type: "clip.approved",
+      episodeId: meta.id,
+      by: c.req.header("Cf-Access-Authenticated-User-Email") ?? "admin",
+      data: { clipId, revision: clip.approvedRevision },
+    });
+  }
   return c.json(clip);
 });
 

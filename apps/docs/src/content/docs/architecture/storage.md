@@ -45,6 +45,9 @@ podcast-bucket/
 （`candidates.json` / `decisions.json` / `build.json` / `audio/` / `files/`）。公開ドメインから一覧が取れないことを頼りに、
 推測できない token を名前に混ぜています。詳しくは [編集の削除候補 API](/api/editing/) を参照してください。
 
+メインエージェントに渡す出来事は `events/open/{id}.json`（未処理）と `events/closed/{id}.json`（済み）、
+最後に起こした結果は `events/wake.json` に置きます。詳しくは [出来事 API](/api/events/) を参照してください。
+
 ### 文字起こしの 3 つのファイル
 
 `transcript.raw.json` は文字起こしマシンが送ってきたデータで、整形をやり直すための入力として

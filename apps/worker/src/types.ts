@@ -35,6 +35,9 @@ export interface Env {
   SPOTIFY_CLIENT_SECRET?: string;
   // Anthropic API（文字起こしのLLM校正）
   ANTHROPIC_API_KEY?: string;
+  // メインエージェント（Claude Code の定期実行）を起こす入口。無ければ見回りだけで回る
+  AGENT_FIRE_URL?: string;
+  AGENT_FIRE_TOKEN?: string;
   // ローカル開発用
   IS_DEV?: string;
 }
