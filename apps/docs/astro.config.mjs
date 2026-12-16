@@ -50,6 +50,7 @@ export default defineConfig({
             { label: 'インポート', slug: 'api/import' },
             { label: '切り抜き動画', slug: 'api/clips' },
             { label: '確認カード', slug: 'api/review-cards' },
+            { label: '編集の削除候補', slug: 'api/editing' },
           ],
         },
         {

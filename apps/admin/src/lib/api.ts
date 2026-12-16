@@ -423,6 +423,47 @@ export interface ArtworkUploadUrlResponse {
   artworkUrl: string;
 }
 
+// 編集の削除候補（荒編集の前の取捨選択）
+export type EditingChoice = "cut" | "keep" | "adjust";
+
+export interface EditingLine {
+  sp: string;
+  s: number;
+  e: number;
+  t: string;
+  cut: boolean;
+}
+
+export interface EditingCandidate {
+  id: number;
+  reason: string;
+  rec: "cut" | "maybe";
+  part?: number;
+  s: number;
+  e: number;
+  ctx: [number, number];
+  lines: EditingLine[];
+}
+
+export interface EditingDecision {
+  v: EditingChoice | null;
+  note: string;
+  at: string;
+  by?: string;
+}
+
+export interface EditingEpisode {
+  ep: number;
+  parts?: string[];
+  cands: EditingCandidate[];
+  createdAt: string;
+  decisions: Record<string, EditingDecision>;
+  note: string;
+}
+
+export const editingAudioUrl = (ep: number, name: string) =>
+  `${API_BASE}/api/editing/${ep}/audio/${encodeURIComponent(name)}`;
+
 export const api = {
   // Episodes
   getEpisodes: () =>
@@ -634,6 +675,25 @@ export const api = {
       `/api/episodes/${id}/review-cards/${cardId}/resolution`,
       { method: "DELETE" }
     ),
+
+  getEditingEpisodes: () =>
+    request<{ episodes: Array<{ ep: number; total: number; decided: number; createdAt: string }> }>(
+      `/api/editing`
+    ),
+
+  getEditing: (ep: number) => request<EditingEpisode>(`/api/editing/${ep}`),
+
+  decideEditing: (ep: number, id: number, body: { v?: EditingChoice | null; note?: string }) =>
+    request<{ success: boolean; decision: EditingDecision }>(`/api/editing/${ep}/decisions/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  putEditingNote: (ep: number, note: string) =>
+    request<{ success: boolean }>(`/api/editing/${ep}/note`, {
+      method: "PUT",
+      body: JSON.stringify({ note }),
+    }),
 
   getPendingReviewCards: () =>
     request<{ episodes: Array<{ episodeId: string; title: string; open: number }> }>(

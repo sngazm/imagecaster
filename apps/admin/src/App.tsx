@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ClipViewer } from "./pages/ClipViewer";
 import { TranscriptTruth } from "./pages/TranscriptTruth";
 import { ReviewCards } from "./pages/ReviewCards";
+import { EditingList, EditingCandidates } from "./pages/EditingCandidates";
 import EpisodeList from "./pages/EpisodeList";
 import EpisodeNew from "./pages/EpisodeNew";
 import EpisodeDetail from "./pages/EpisodeDetail";
@@ -26,6 +27,8 @@ function AppContent() {
           <Route path="/episodes/:id/clips/:clipId" element={<ClipViewer />} />
           <Route path="/episodes/:id/truth" element={<TranscriptTruth />} />
           <Route path="/episodes/:id/review" element={<ReviewCards />} />
+          <Route path="/editing" element={<EditingList />} />
+          <Route path="/editing/:ep" element={<EditingCandidates />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </Shell>
