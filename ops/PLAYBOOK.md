@@ -36,6 +36,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `recording.found` | [handlers/rx.md](handlers/rx.md) | Pasokon-M4 の RX で `_de.mp3` を書き出す（深夜だけ） |
 | `rx.done` | [handlers/candidates.md](handlers/candidates.md) | 文字起こし → 削除候補 → 管理画面と Discord |
 | `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 荒編集を作って収録フォルダに置く |
+| `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
 | `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 文字起こしの通読（いまは記録だけ） |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
 | `clip.approved` | [handlers/clips.md](handlers/clips.md) | 描画を頼む（いまは手元の定期実行が拾うので記録だけ） |

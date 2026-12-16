@@ -37,6 +37,29 @@ def api(method, path, body=None, raw=False):
         return b if raw else json.loads(b)
 
 
+def put_file(ep, name, body):
+    h = {'CF-Access-Client-Id': os.environ['CF_ACCESS_CLIENT_ID'],
+         'CF-Access-Client-Secret': os.environ['CF_ACCESS_CLIENT_SECRET'],
+         'User-Agent': 'imagecaster-roughcut/1', 'Content-Type': 'application/json'}
+    req = urllib.request.Request(f'{API}/{ep}/files/{name}', data=body, method='PUT', headers=h)
+    with urllib.request.urlopen(req, timeout=120):
+        pass
+
+
+def event(type_, ep, data):
+    """出来事を積む（失敗しても荒編集は済んでいるので投げない。見回りが拾い直す）"""
+    url = API.rsplit('/editing', 1)[0] + '/events'
+    h = {'CF-Access-Client-Id': os.environ['CF_ACCESS_CLIENT_ID'],
+         'CF-Access-Client-Secret': os.environ['CF_ACCESS_CLIENT_SECRET'],
+         'User-Agent': 'imagecaster-roughcut/1', 'Content-Type': 'application/json'}
+    body = json.dumps({'type': type_, 'ep': int(ep), 'by': 'roughcut', 'data': data, 'wake': False}).encode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, method='POST', headers=h), timeout=60):
+            pass
+    except Exception as e:  # noqa: BLE001
+        print(f'出来事 {type_} を積めませんでした: {e}', file=sys.stderr)
+
+
 # ---- Discord（回ごとのスレッド「#296」に流す。無ければ立てる） ----
 
 def discord(method, path, body=None):
@@ -161,6 +184,10 @@ def make(ep, cuts_file=None):
         api('PUT', f'/{ep}/build', {'submittedAt': sub, 'status': 'done', 'file': dest,
                                      'message': f'切った候補 {len(cuts)} 件、長さ {int(length // 60)}:{int(length % 60):02d}'})
         notify(ep, msg)
+        # 切った区間を残す（荒編集の後の文字起こしを作るのに使う。edited_transcript.py）
+        put_file(ep, 'cuts.json', json.dumps(cuts).encode())
+        # メインエージェントに「荒編集ができた」を渡す。同じ実行の中で続けて拾うので起こさない
+        event('roughcut.done', ep, {'file': dest, 'submittedAt': sub})
         print(msg)
     except Exception as e:
         api('PUT', f'/{ep}/build', {'submittedAt': sub, 'status': 'failed', 'message': str(e)[:500]})

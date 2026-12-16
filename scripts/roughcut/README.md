@@ -18,3 +18,7 @@ words）を `PUT /api/editing/:ep/files/stt_{part}_{speaker}.json` に置く。
 
 「範囲を直す」やメモが付いた回は `run` が `NEEDS_JUDGMENT` と出して作らない。メモを読んで
 `/tmp/roughcut/EP/cuts.json`（`[[part, s, e], ...]`、編集前の秒）を直してから `make EP --cuts …` で作る。
+
+荒編集を置くと、`make` は切った区間を `files/cuts.json` に残し、メインエージェントに `roughcut.done` を積む。
+`edited_transcript.py <回> --put` は、収録の文字起こしから切った区間の発言を落とした「荒編集の上の文字起こし」を作り、
+`files/edited_transcript.json` に置く（新しい回の下書きで参考リンクの候補を拾うのに使う。`ops/handlers/draft.md`）。
