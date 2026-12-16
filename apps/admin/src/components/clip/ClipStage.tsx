@@ -153,7 +153,7 @@ function paint(
     });
   }
 
-  const fade = fadeAt(timeline, tau, m.timing.fade);
+  const fade = fadeAt(timeline, tau, m.timing.fade, m.timing.fadeIn ?? 0);
   if (fade < 1) {
     ctx.fillStyle = `rgba(0,0,0,${1 - fade})`;
     ctx.fillRect(0, 0, layout.width, layout.height);

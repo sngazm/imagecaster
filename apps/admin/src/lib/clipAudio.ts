@@ -144,9 +144,10 @@ export class ClipAudioPool {
   }
 
   /**
-   * 区間の並びのとおりに繋いで、WAV にする。fade は全体の頭と尻に掛けるフェード（秒）。
+   * 区間の並びのとおりに繋いで、WAV にする。fade は全体の尻、fadeIn は頭に掛けるフェード（秒）。
+   * 頭は既定でフェードしない（プツッと鳴らないよう 0.02 秒だけ立ち上げる）。
    */
-  splice(draft: ClipDraft, tl: Timeline, fade: number): Blob {
+  splice(draft: ClipDraft, tl: Timeline, fade: number, fadeIn = 0): Blob {
     const sr = this.info.sampleRate;
     const total = Math.max(1, Math.round(tl.duration * sr));
     const pcm = new Int16Array(total * 2);
@@ -170,12 +171,15 @@ export class ClipAudioPool {
       }
     }
     // 全体の頭と尻。映像の暗転と同じ長さで、音も絞る
+    const fi = Math.round(Math.max(0.02, Math.min(fadeIn, tl.duration / 2)) * sr);
+    for (let i = 0; i < fi; i++) {
+      pcm[i * 2] *= i / fi;
+      pcm[i * 2 + 1] *= i / fi;
+    }
     const f = Math.round(Math.max(0, Math.min(fade, tl.duration / 2)) * sr);
     for (let i = 0; i < f; i++) {
       const g = i / f;
       const tail = total - 1 - i;
-      pcm[i * 2] *= g;
-      pcm[i * 2 + 1] *= g;
       pcm[tail * 2] *= g;
       pcm[tail * 2 + 1] *= g;
     }
