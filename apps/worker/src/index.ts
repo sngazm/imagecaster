@@ -208,7 +208,7 @@ api.route("/episodes", transcriptionEpisodes);
 api.route("/episodes", reviewCards);
 api.route("/review-cards", pendingReviewCards);
 
-// 編集の削除候補（荒編集の前の取捨選択）
+// 編集の削除候補（粗編集の前の取捨選択）
 api.route("/editing", editing);
 
 // 出来事（メインエージェントを起こす）

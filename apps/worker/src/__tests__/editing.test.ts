@@ -140,7 +140,7 @@ describe("編集の削除候補", () => {
   });
 });
 
-describe("荒編集の送信と状況", () => {
+describe("粗編集の送信と状況", () => {
   const source = { dir: "2020_ImageCast/record/record_2026/2026-12-15", parts: [{ azuma: "0296_azuma_de.mp3", tettou: "0296_tettou771_de.mp3" }] };
 
   it("素材の在りかを候補と一緒に置ける。形が違えば 400", async () => {

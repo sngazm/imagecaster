@@ -423,7 +423,7 @@ export interface ArtworkUploadUrlResponse {
   artworkUrl: string;
 }
 
-// 編集の削除候補（荒編集の前の取捨選択）
+// 編集の削除候補（粗編集の前の取捨選択）
 export type EditingChoice = "cut" | "keep" | "adjust";
 
 export interface EditingLine {

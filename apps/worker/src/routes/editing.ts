@@ -5,8 +5,8 @@ import { recordEvent } from "../services/events";
 /**
  * 編集の削除候補（/api/editing/* にマウント）
  *
- * 荒編集を作る前に、文字起こしから「切るかどうか」の候補を出して、人が取捨選択する。
- * 候補を作るのは手元（Claude）、選ぶのは管理画面。結果を読んで荒編集（Ferrite の
+ * 粗編集を作る前に、文字起こしから「切るかどうか」の候補を出して、人が取捨選択する。
+ * 候補を作るのは手元（Claude）、選ぶのは管理画面。結果を読んで粗編集（Ferrite の
  * アーカイブ）を作るのも手元。エピソードを作る前の段階なので、回の番号で持つ。
  *
  * R2 は公開ドメインから読めるので、回ごとの置き場所の名前に推測できない token を混ぜる
@@ -38,7 +38,7 @@ export interface EditingCandidate {
   lines: EditingLine[];
 }
 
-/** 荒編集の素材の在りか（手元が荒編集を作るときに読む） */
+/** 粗編集の素材の在りか（手元が粗編集を作るときに読む） */
 export interface EditingSource {
   /** Nextcloud の収録フォルダ（例: 2020_ImageCast/record/record_2026/2026-12-15） */
   dir: string;
@@ -68,12 +68,12 @@ export interface EditingDecisions {
   decisions: Record<string, EditingDecision>;
   note: string;
   noteAt?: string;
-  /** 「この内容で荒編集を作る」を押した時刻と人。押し直すと作り直す */
+  /** 「この内容で粗編集を作る」を押した時刻と人。押し直すと作り直す */
   submittedAt?: string;
   submittedBy?: string;
 }
 
-/** 荒編集づくりの状況（手元が書く） */
+/** 粗編集づくりの状況（手元が書く） */
 export interface EditingBuild {
   /** どの送信に対する結果か（decisions.submittedAt） */
   submittedAt: string;
@@ -86,7 +86,7 @@ export interface EditingBuild {
 
 const CHOICES: Choice[] = ["cut", "keep", "adjust"];
 const AUDIO_NAME = /^[A-Za-z0-9_-]{1,64}\.mp3$/;
-/** 荒編集の材料（文字起こしの JSON など）。管理画面は使わない */
+/** 粗編集の材料（文字起こしの JSON など）。管理画面は使わない */
 const FILE_NAME = /^[A-Za-z0-9_-]{1,64}\.json$/;
 const BUILD_STATUS = ["building", "done", "failed"] as const;
 
@@ -188,7 +188,7 @@ editing.get("/", async (c) => {
 });
 
 /**
- * 荒編集を作る番の回（手元が拾う）。送信されていて、その送信に対する結果がまだ
+ * 粗編集を作る番の回（手元が拾う）。送信されていて、その送信に対する結果がまだ
  * 「できた / 失敗」になっていないもの
  */
 editing.get("/pending", async (c) => {
@@ -372,7 +372,7 @@ editing.put("/:ep/note", async (c) => {
   return c.json({ success: true });
 });
 
-/** 「この内容で荒編集を作る」（管理画面から）。押し直すと、その時点の選択で作り直す */
+/** 「この内容で粗編集を作る」（管理画面から）。押し直すと、その時点の選択で作り直す */
 editing.post("/:ep/submit", async (c) => {
   const ep = parseEp(c.req.param("ep"));
   if (!ep) return c.json({ error: "Invalid episode number" }, 400);
@@ -394,7 +394,7 @@ editing.post("/:ep/submit", async (c) => {
   return c.json({ success: true, submittedAt: dec.submittedAt });
 });
 
-/** 荒編集づくりの状況を付ける（手元から） */
+/** 粗編集づくりの状況を付ける（手元から） */
 editing.put("/:ep/build", async (c) => {
   const ep = parseEp(c.req.param("ep"));
   if (!ep) return c.json({ error: "Invalid episode number" }, 400);
@@ -421,7 +421,7 @@ editing.put("/:ep/build", async (c) => {
   return c.json({ success: true, build });
 });
 
-/** 荒編集の材料を置く・読む（手元どうしの受け渡し。文字起こしの JSON など） */
+/** 粗編集の材料を置く・読む（手元どうしの受け渡し。文字起こしの JSON など） */
 editing.put("/:ep/files/:name", async (c) => {
   const ep = parseEp(c.req.param("ep"));
   const name = c.req.param("name");

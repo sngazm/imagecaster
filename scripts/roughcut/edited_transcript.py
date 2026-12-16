@@ -1,10 +1,10 @@
-"""荒編集で切った部分を除いた文字起こし（台本）を作る。
+"""粗編集で切った部分を除いた文字起こし（台本）を作る。
 
   python3 edited_transcript.py EP [--put]
 
-候補の在りか（source）・収録の文字起こし（files/stt_{part}_{speaker}.json）・荒編集で切った区間
+候補の在りか（source）・収録の文字起こし（files/stt_{part}_{speaker}.json）・粗編集で切った区間
 （files/cuts.json。build.py make が置く）を管理 API から取り、切った区間に始まる語を落として、
-話者ごとの発言を時刻順に並べる。時刻は荒編集の上での目安（切った長さを引いただけで、
+話者ごとの発言を時刻順に並べる。時刻は粗編集の上での目安（切った長さを引いただけで、
 間を詰めた分は引いていない）。
 
 --put を付けると files/edited_transcript.json（発言の配列）に置く
@@ -37,7 +37,7 @@ def build(ep):
         raise SystemExit(f'#{ep} の候補に素材の在りか（source）がありません')
     cuts = fetch_json(f'/{ep}/files/cuts.json')
     if cuts is None:
-        raise SystemExit(f'#{ep} の荒編集で切った区間（files/cuts.json）がありません。build.py make の後に作る')
+        raise SystemExit(f'#{ep} の粗編集で切った区間（files/cuts.json）がありません。build.py make の後に作る')
     cuts = [c if len(c) == 3 else [0] + c for c in cuts]
 
     lines, offset = [], 0.0

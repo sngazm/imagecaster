@@ -1,4 +1,4 @@
-"""音声の読み込みと、無音を詰める計画（荒編集の芯）"""
+"""音声の読み込みと、無音を詰める計画（粗編集の芯）"""
 import subprocess
 import numpy as np
 from vad import vad

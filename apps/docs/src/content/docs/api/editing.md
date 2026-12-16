@@ -1,12 +1,12 @@
 ---
 title: 編集の削除候補 API
-description: 荒編集を作る前に、切るかどうかを人が聞いて決める
+description: 粗編集を作る前に、切るかどうかを人が聞いて決める
 sidebar:
   order: 8
 ---
 
-本編の荒編集（Ferrite のアーカイブ）を作る前に、収録の文字起こしから「切るかどうか」の
-候補を出して、人が取捨選択するための API です。候補を作り、結果を読んで荒編集を作るのは
+本編の粗編集（Ferrite のアーカイブ）を作る前に、収録の文字起こしから「切るかどうか」の
+候補を出して、人が取捨選択するための API です。候補を作り、結果を読んで粗編集を作るのは
 手元（Claude）、選ぶのは人です。管理画面では上のナビの **「編集」**（`/editing`）から開けます。
 
 エピソードを作る前の段階なので、エピソードの id ではなく **回の番号**（`:ep`、例: `296`）で持ちます。
@@ -24,10 +24,10 @@ token を知らなければ切る予定の発言や音声には届きません�
 editing/{ep}-{token}/
 ├── candidates.json   # 候補（手元が置く）
 ├── decisions.json    # 人が決めた結果と全体メモ、送信した時刻
-├── build.json        # 荒編集づくりの状況（手元が書く）
+├── build.json        # 粗編集づくりの状況（手元が書く）
 ├── audio/            # 候補ごとの前後の音声（{id}_before.mp3 / {id}_after.mp3）
-└── files/            # 荒編集の材料（文字起こしの JSON。stt_{part}_{speaker}.json）、
-                      # 荒編集で切った区間 cuts.json、切った後の文字起こし edited_transcript.json
+└── files/            # 粗編集の材料（文字起こしの JSON。stt_{part}_{speaker}.json）、
+                      # 粗編集で切った区間 cuts.json、切った後の文字起こし edited_transcript.json
 ```
 
 ## 候補の形
@@ -36,7 +36,7 @@ editing/{ep}-{token}/
 interface EditingCandidates {
   ep: number;
   parts?: string[];        // 収録が複数ファイルに分かれた回の、ファイル名（順番どおり）
-  source?: {               // 荒編集の素材の在りか（Nextcloud）
+  source?: {               // 粗編集の素材の在りか（Nextcloud）
     dir: string;           // 例: 2020_ImageCast/record/record_2026/2026-12-15
     parts: Record<string, string>[]; // ファイル順に { azuma: "0296_azuma_de.mp3", tettou: "..." }
   };
@@ -73,22 +73,22 @@ interface EditingDecision {
 | GET | /api/editing/:ep/audio/:name | 候補の音声（`Range` に対応） |
 | PUT | /api/editing/:ep/decisions/:id | 1 件決める（`{ v, note }`。`note` を省くと前のメモを残す） |
 | PUT | /api/editing/:ep/note | 回全体のメモ（`{ note }`） |
-| POST | /api/editing/:ep/submit | 「この内容で荒編集を作る」。押し直すと、その時点の選択で作り直す |
-| GET | /api/editing/pending | 送信されて荒編集を待っている回（手元が拾う） |
-| PUT | /api/editing/:ep/build | 荒編集づくりの状況（`{ submittedAt, status: building / done / failed, file?, message? }`） |
-| PUT | /api/editing/:ep/files/:name | 荒編集の材料（`.json`）を置く |
-| GET | /api/editing/:ep/files/:name | 荒編集の材料を読む |
+| POST | /api/editing/:ep/submit | 「この内容で粗編集を作る」。押し直すと、その時点の選択で作り直す |
+| GET | /api/editing/pending | 送信されて粗編集を待っている回（手元が拾う） |
+| PUT | /api/editing/:ep/build | 粗編集づくりの状況（`{ submittedAt, status: building / done / failed, file?, message? }`） |
+| PUT | /api/editing/:ep/files/:name | 粗編集の材料（`.json`）を置く |
+| GET | /api/editing/:ep/files/:name | 粗編集の材料を読む |
 
 候補を置き直しても、同じ `id` の決めた結果は消えません。候補を足すときは新しい `id` を使ってください。
 
-## 送信してから荒編集ができるまで
+## 送信してから粗編集ができるまで
 
-1. 管理画面で「送信して荒編集を作る」を押す（`POST /submit`。`decisions.json` に `submittedAt` が付く。同時に `editing.submitted` の[出来事](/api/events/)が積まれ、メインエージェントがすぐ起こされる）
-2. メインエージェント（`ops/handlers/roughcut.md`）が拾い、`scripts/roughcut/build.py` で荒編集を作る。
+1. 管理画面で「送信して粗編集を作る」を押す（`POST /submit`。`decisions.json` に `submittedAt` が付く。同時に `editing.submitted` の[出来事](/api/events/)が積まれ、メインエージェントがすぐ起こされる）
+2. メインエージェント（`ops/handlers/roughcut.md`）が拾い、`scripts/roughcut/build.py` で粗編集を作る。
    「切る」の候補を切り、「範囲を直す」やメモがあれば読んで区間を直してから作る
 3. できたアーカイブを Nextcloud の収録フォルダに `0xxx_rough — Archive.zip` で置く（上書きしない。あれば `_2`）
 4. Discord の #編集 の回のスレッド（「#296」）に知らせ、`PUT /build` で管理画面に結果を出す
-5. 切った区間を `files/cuts.json` に残し、`roughcut.done` を積む。メインエージェントが荒編集の上の文字起こし
+5. 切った区間を `files/cuts.json` に残し、`roughcut.done` を積む。メインエージェントが粗編集の上の文字起こし
    （`files/edited_transcript.json`）を作り、新しい回を下書きで作って参考リンクの候補（用語集）を入れる（`ops/handlers/draft.md`）
 
 送信後に選び直して送り直すと `submittedAt` が新しくなり、もう一度拾われる。

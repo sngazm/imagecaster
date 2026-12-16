@@ -27,10 +27,10 @@ function fmt(t: number): string {
 /** 送信したあとの状況。送信していなければ null */
 function statusLabel(submittedAt?: string, build?: EditingBuild): string | null {
   if (!submittedAt) return null;
-  if (!build || build.submittedAt !== submittedAt) return "送信済み・荒編集を待っています";
-  if (build.status === "building") return "荒編集を作っています";
-  if (build.status === "done") return "荒編集ができました";
-  return "荒編集を作れませんでした";
+  if (!build || build.submittedAt !== submittedAt) return "送信済み・粗編集を待っています";
+  if (build.status === "building") return "粗編集を作っています";
+  if (build.status === "done") return "粗編集ができました";
+  return "粗編集を作れませんでした";
 }
 
 function when(iso: string): string {
@@ -59,7 +59,7 @@ export function EditingList() {
     <div className="mx-auto max-w-3xl">
       <h1 className="mb-1 text-2xl font-bold">削除候補</h1>
       <p className="mb-5 text-sm text-[var(--color-text-muted)]">
-        荒編集の前に、切るかどうかを回ごとに選びます。選んだ内容で荒編集（Ferrite のアーカイブ）が作られます。
+        粗編集の前に、切るかどうかを回ごとに選びます。選んだ内容で粗編集（Ferrite のアーカイブ）が作られます。
       </p>
       {error && <p className="text-sm text-[var(--color-error)]">{error}</p>}
       {items === null && !error && <p className="text-sm text-[var(--color-text-muted)]">読み込み中…</p>}
@@ -127,7 +127,7 @@ export function EditingCandidates() {
   async function submit() {
     if (!data) return;
     const left = data.cands.length - decided;
-    if (left > 0 && !window.confirm(`まだ選んでいない候補が ${left} 件あります。選んでいないものは残して荒編集を作ります。よろしいですか？`)) return;
+    if (left > 0 && !window.confirm(`まだ選んでいない候補が ${left} 件あります。選んでいないものは残して粗編集を作ります。よろしいですか？`)) return;
     setSubmitting(true);
     try {
       // 打ちかけの全体メモを先に保存する
@@ -231,14 +231,14 @@ export function EditingCandidates() {
       )}
       {data && (
         <section className="card mt-6 p-4">
-          <h2 className="mb-1 font-bold">この内容で荒編集を作る</h2>
+          <h2 className="mb-1 font-bold">この内容で粗編集を作る</h2>
           <p className="mb-3 text-sm text-[var(--color-text-muted)]">
-            送信すると、「切る」にした候補を切った荒編集（Ferrite のアーカイブ）が作られ、収録フォルダに保存されて
+            送信すると、「切る」にした候補を切った粗編集（Ferrite のアーカイブ）が作られ、収録フォルダに保存されて
             Discord の回のスレッドに知らせが届きます。「範囲を直す」とメモは読んで反映します。選び直して送り直すと作り直します。
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => void submit()}>
-              {submitting ? "送信中…" : data.submittedAt ? "選び直した内容で送り直す" : "送信して荒編集を作る"}
+              {submitting ? "送信中…" : data.submittedAt ? "選び直した内容で送り直す" : "送信して粗編集を作る"}
             </button>
             {data.submittedAt && (
               <span className="text-sm">
@@ -255,7 +255,7 @@ export function EditingCandidates() {
         </section>
       )}
       <p className="mt-4 text-xs text-[var(--color-text-muted)]">
-        時刻は編集前の音声の時刻です。文字起こしには聞き間違いがあります。境目は荒編集で聞いて直してください。
+        時刻は編集前の音声の時刻です。文字起こしには聞き間違いがあります。境目は粗編集で聞いて直してください。
       </p>
     </div>
   );
