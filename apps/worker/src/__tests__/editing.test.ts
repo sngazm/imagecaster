@@ -139,3 +139,79 @@ describe("編集の削除候補", () => {
     expect(list.episodes.find((e) => e.ep === 909)).toMatchObject({ total: 2, decided: 1 });
   });
 });
+
+describe("荒編集の送信と状況", () => {
+  const source = { dir: "2020_ImageCast/record/record_2026/2026-12-15", parts: [{ azuma: "0296_azuma_de.mp3", tettou: "0296_tettou771_de.mp3" }] };
+
+  it("素材の在りかを候補と一緒に置ける。形が違えば 400", async () => {
+    const ok = await SELF.fetch("http://localhost/api/editing/601/candidates", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cands: [cand(1)], source }),
+    });
+    expect(ok.status).toBe(200);
+    const got = (await (await SELF.fetch("http://localhost/api/editing/601")).json()) as { source: typeof source };
+    expect(got.source).toEqual(source);
+    const bad = await SELF.fetch("http://localhost/api/editing/601/candidates", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cands: [cand(1)], source: { dir: 1 } }),
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it("送信すると拾う番になり、できたと付けると外れる。送り直すとまた拾う", async () => {
+    await putCands(602, [cand(1)]);
+    const pending = async () =>
+      ((await (await SELF.fetch("http://localhost/api/editing/pending")).json()) as { episodes: { ep: number; submittedAt: string }[] }).episodes.filter(
+        (x) => x.ep === 602,
+      );
+    expect(await pending()).toHaveLength(0);
+
+    const sub = await SELF.fetch("http://localhost/api/editing/602/submit", {
+      method: "POST",
+      headers: { "Cf-Access-Authenticated-User-Email": "a@example.com" },
+    });
+    expect(sub.status).toBe(200);
+    const [p] = await pending();
+    expect(p.submittedAt).toBeTruthy();
+
+    const putBuild = (body: unknown) =>
+      SELF.fetch("http://localhost/api/editing/602/build", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    expect((await putBuild({ submittedAt: p.submittedAt, status: "building" })).status).toBe(200);
+    expect(await pending()).toHaveLength(1);
+    expect((await putBuild({ submittedAt: p.submittedAt, status: "done", file: "x/0602_rough — Archive.zip" })).status).toBe(200);
+    expect(await pending()).toHaveLength(0);
+
+    const got = (await (await SELF.fetch("http://localhost/api/editing/602")).json()) as {
+      submittedBy: string;
+      build: { status: string; file: string };
+    };
+    expect(got.submittedBy).toBe("a@example.com");
+    expect(got.build.status).toBe("done");
+
+    await new Promise((r) => setTimeout(r, 5));
+    await SELF.fetch("http://localhost/api/editing/602/submit", { method: "POST" });
+    expect(await pending()).toHaveLength(1);
+
+    expect((await putBuild({ status: "done" })).status).toBe(400);
+    expect((await putBuild({ submittedAt: "x", status: "ok" })).status).toBe(400);
+  });
+
+  it("材料の JSON を置いて読める", async () => {
+    await putCands(603, [cand(1)]);
+    const put = await SELF.fetch("http://localhost/api/editing/603/files/stt_0_azuma.json", {
+      method: "PUT",
+      body: JSON.stringify({ words: [] }),
+    });
+    expect(put.status).toBe(200);
+    const got = await SELF.fetch("http://localhost/api/editing/603/files/stt_0_azuma.json");
+    expect(await got.json()).toEqual({ words: [] });
+    expect((await SELF.fetch("http://localhost/api/editing/603/files/../x.json")).status).not.toBe(200);
+    expect((await SELF.fetch("http://localhost/api/editing/603/files/a.mp3", { method: "PUT", body: "x" })).status).toBe(400);
+  });
+});

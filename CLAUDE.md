@@ -214,9 +214,13 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | GET | /api/editing/:ep/audio/:name | 候補の音声（Range 対応） |
 | PUT | /api/editing/:ep/decisions/:id | 1 件決める（cut / keep / adjust / null とメモ） |
 | PUT | /api/editing/:ep/note | 回全体のメモ |
+| POST | /api/editing/:ep/submit | 「この内容で荒編集を作る」（押し直すと作り直す） |
+| GET | /api/editing/pending | 送信されて荒編集待ちの回（手元が拾う） |
+| PUT | /api/editing/:ep/build | 荒編集づくりの状況（building / done / failed） |
+| PUT/GET | /api/editing/:ep/files/:name | 荒編集の材料（文字起こしの JSON） |
 
 ※ R2 は公開ドメインから読めるので、置き場所は `editing/{ep}-{token}/`（token は推測できない乱数）。
-詳細は `apps/docs/.../api/editing.md`
+荒編集を作るのは `scripts/roughcut/build.py`（手元の定期実行が拾う）。詳細は `apps/docs/.../api/editing.md`
 
 ### Settings
 | Method | Path | 説明 |
@@ -294,7 +298,7 @@ podcast-bucket/
 │               ├── draft.json   # 下書き（プレビューと編集の対象）
 │               └── v{n}/        # portrait.mp4 / landscape.mp4 / square.mp4 / draft.json / manifest.json
 ├── editing/
-│   └── {ep}-{token}/       # 荒編集の前の削除候補（candidates.json / decisions.json / audio/）
+│   └── {ep}-{token}/       # 荒編集の前の削除候補（candidates.json / decisions.json / build.json / audio/ / files/）
 ├── templates.json          # テンプレート一覧
 ├── index.json              # エピソード一覧 + Podcast設定
 ├── feed.xml                # RSSフィード

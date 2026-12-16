@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import {
   api,
   editingAudioUrl,
+  type EditingBuild,
   type EditingCandidate,
   type EditingChoice,
   type EditingEpisode,
@@ -23,9 +24,28 @@ function fmt(t: number): string {
   return `${h > 0 ? `${h}:` : ""}${mm}:${String(sec).padStart(2, "0")}`;
 }
 
+/** 送信したあとの状況。送信していなければ null */
+function statusLabel(submittedAt?: string, build?: EditingBuild): string | null {
+  if (!submittedAt) return null;
+  if (!build || build.submittedAt !== submittedAt) return "送信済み・荒編集を待っています";
+  if (build.status === "building") return "荒編集を作っています";
+  if (build.status === "done") return "荒編集ができました";
+  return "荒編集を作れませんでした";
+}
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 /** 候補のある回の一覧 */
 export function EditingList() {
-  const [items, setItems] = useState<Array<{ ep: number; total: number; decided: number }> | null>(null);
+  const [items, setItems] = useState<Array<{
+    ep: number;
+    total: number;
+    decided: number;
+    submittedAt?: string;
+    build?: EditingBuild;
+  }> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,7 +69,8 @@ export function EditingList() {
           <Link key={it.ep} to={`/editing/${it.ep}`} className="card flex items-center justify-between p-4">
             <span className="text-lg font-bold">#{it.ep}</span>
             <span className="text-sm text-[var(--color-text-muted)]">
-              {it.decided === it.total ? "選び終わり" : `${it.total} 件中 ${it.decided} 件を選択`}
+              {statusLabel(it.submittedAt, it.build) ??
+                (it.decided === it.total ? "選び終わり" : `${it.total} 件中 ${it.decided} 件を選択`)}
             </span>
           </Link>
         ))}
@@ -65,6 +86,7 @@ export function EditingCandidates() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [noteState, setNoteState] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const noteTimer = useRef<number>();
 
   const load = useCallback(() => {
@@ -99,6 +121,24 @@ export function EditingCandidates() {
     } catch (e) {
       setData((d) => (d ? { ...d, decisions: { ...d.decisions, [id]: prev } } : d));
       setError(`保存できませんでした: ${(e as Error).message}`);
+    }
+  }
+
+  async function submit() {
+    if (!data) return;
+    const left = data.cands.length - decided;
+    if (left > 0 && !window.confirm(`まだ選んでいない候補が ${left} 件あります。選んでいないものは残して荒編集を作ります。よろしいですか？`)) return;
+    setSubmitting(true);
+    try {
+      // 打ちかけの全体メモを先に保存する
+      window.clearTimeout(noteTimer.current);
+      if (note !== data.note) await api.putEditingNote(ep, note);
+      const r = await api.submitEditing(ep);
+      setData((d) => (d ? { ...d, note, submittedAt: r.submittedAt } : d));
+    } catch (e) {
+      setError(`送信できませんでした: ${(e as Error).message}`);
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -187,6 +227,31 @@ export function EditingCandidates() {
             placeholder="例: 31:40 あたりの「なんだろうな」が続くところも詰めたい"
           />
           <p className="mt-1 h-4 text-xs text-[var(--color-text-muted)]">{noteState}</p>
+        </section>
+      )}
+      {data && (
+        <section className="card mt-6 p-4">
+          <h2 className="mb-1 font-bold">この内容で荒編集を作る</h2>
+          <p className="mb-3 text-sm text-[var(--color-text-muted)]">
+            送信すると、「切る」にした候補を切った荒編集（Ferrite のアーカイブ）が作られ、収録フォルダに保存されて
+            Discord の回のスレッドに知らせが届きます。「範囲を直す」とメモは読んで反映します。選び直して送り直すと作り直します。
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => void submit()}>
+              {submitting ? "送信中…" : data.submittedAt ? "選び直した内容で送り直す" : "送信して荒編集を作る"}
+            </button>
+            {data.submittedAt && (
+              <span className="text-sm">
+                {when(data.submittedAt)} に送信 — {statusLabel(data.submittedAt, data.build)}
+              </span>
+            )}
+          </div>
+          {data.build && data.build.submittedAt === data.submittedAt && (data.build.file || data.build.message) && (
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+              {data.build.file && <span className="break-all">{data.build.file}</span>}
+              {data.build.message && <span className="block">{data.build.message}</span>}
+            </p>
+          )}
         </section>
       )}
       <p className="mt-4 text-xs text-[var(--color-text-muted)]">
