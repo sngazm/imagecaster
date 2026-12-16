@@ -1,3 +1,4 @@
+import { recordEvent } from "./events";
 import type { Env, ClipMeta, ClipPostTarget, EpisodeMeta } from "../types";
 import { CLIP_POST_MAX_ATTEMPTS, CLIP_POST_TARGETS } from "../types";
 import { clipsPrefix, readClip, saveClip, settlePublished } from "../routes/clips";
@@ -96,6 +97,12 @@ export async function postClip(
       // 途中経過は捨てる。上げた動画が向こうで失敗したのかもしれず、続きからやると同じ失敗を繰り返す
       post.state = undefined;
       console.error(`[clip-posts] ${clip.episodeId}/${clip.id} → ${target}: ${post.error}`);
+      await recordEvent(env, {
+        type: "clip.post_failed",
+        episodeId: clip.episodeId,
+        by: "worker",
+        data: { clipId: clip.id, target, attempts: post.attempts, error: post.error },
+      });
     }
     changed = true;
   }

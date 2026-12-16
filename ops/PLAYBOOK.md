@@ -1,0 +1,70 @@
+# メインエージェントの手順書
+
+Image Cast の収録から公開・切り抜きまでの「次の一手」を受け持つ定期実行（Claude Code のルーティン）が、
+起こされるたびに最初に読む手順書。定期実行の本文には「これを読んでそのとおりに」としか書かないので、
+手順を変えるときはここ（と `handlers/`）を直して main にマージする。
+
+考え方: Web（Worker・管理画面）は「何が起きたか」を出来事として積み、このエージェントを起こすだけ。
+何をするかはここで決める。出来事は起こすきっかけと履歴で、状態の正本ではない。動く前に必ず実際の状態
+（Nextcloud のファイル、管理 API の中身）を確かめる。同じ出来事が 2 回来ても同じ結果になるようにする。
+
+## 起こされ方
+
+- **出来事で起こされた**: 最初のメッセージの末尾に `event <id> <type> #<回>` が付いている。
+- **見回り**: 1 時間おき。付いていない。
+- どちらでも、やることは同じ（下の「1 回の流れ」）。付いていた出来事は先に見るが、ほかの未処理も全部拾う。
+
+## 1 回の流れ
+
+1. `git pull` で main を最新にし、この手順書を読む（読み終えるまで何もしない）。
+2. 未処理を見る: `node ops/bin/events.mjs list`
+3. 見回りでは、出来事が来ていなくても確かめる（取りこぼしを拾う）:
+   - 最新の収録フォルダに `_de.mp3` の無い WAV があり、30 分以上更新が無い → `recording.found` が無ければ積む
+     （`node ops/bin/events.mjs add recording.found --ep <回> --no-wake`）。
+   - `GET /api/editing/pending` に回があるのに `editing.submitted` が無い → 積む。
+4. 未処理を古い順に 1 件ずつ:
+   1. `claim` する。409（別の実行が取りかかり中）なら飛ばす。
+   2. 下の表の担当（`handlers/*.md`）を読んで、そのとおりにやる。
+   3. `close <id> done|failed|skipped "一行"` で結果を付ける。一行には置いたファイル名や止まった場所を書く。
+   4. 担当の中で次の出来事を積んだら（例: RX のあと `rx.done`）、`--no-wake` で積んで、この実行の中で続けて拾う。
+5. 未処理が無くなったら終わる。
+
+## 出来事と担当
+
+| 出来事 | 担当 | ひとこと |
+|-------|------|---------|
+| `recording.found` | [handlers/rx.md](handlers/rx.md) | Pasokon-M4 の RX で `_de.mp3` を書き出す（深夜だけ） |
+| `rx.done` | [handlers/candidates.md](handlers/candidates.md) | 文字起こし → 削除候補 → 管理画面と Discord |
+| `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 荒編集を作って収録フォルダに置く |
+| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 文字起こしの通読（いまは記録だけ） |
+| `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
+| `clip.approved` | [handlers/clips.md](handlers/clips.md) | 描画を頼む（いまは手元の定期実行が拾うので記録だけ） |
+| `clip.post_failed` | [handlers/clips.md](handlers/clips.md) | 原因を見て、直せるなら直す。無理なら聞く |
+| `episode.audio_uploaded` / `discord.command` | — | まだ担当が無い。`skipped "担当なし"` で閉じる |
+
+担当の無い出来事や、担当を読んでも判断できないものは、勝手に作らずに `skipped` で閉じ、
+プロジェクトのスレッドで聞く。
+
+## 共通の決まり
+
+- 一人称は「私」。おだてる表現は使わない。
+- **Nextcloud は新しいファイルを置くだけ**。上書き・削除・改名はしない（WebDAV は `Overwrite: F`）。
+- **公開サイトへの反映と Bluesky の投稿は、あずまさんの言葉があってから**。言われた範囲の取り下げ・予約の差し替えは聞き直さない。
+- 報告は Discord の #編集 の回のスレッド（「#296」の形。`scripts/discord.mjs` か `scripts/roughcut/build.py` が名前で探し、無ければ立てる）。
+  終わったとき・失敗したときだけ短く。何もしなかった実行は何も投稿しない。
+- あずまさんの判断が要るときだけ、プロジェクトのスレッドで聞く（決める形にできるなら選択肢で）。
+  聞いても止まらずに、待たなくてよい分は進める。何もなければ返事をせずに終わる。
+- Mac が要る作業（RX は Pasokon-M4、CG の描画は MeltaMacStudio）は Remote Control で頼む。
+  Mac が寝ていて届かなければ `failed "Mac に届かない"` で閉じ、Discord に一言。次の見回りで拾い直す
+  （閉じた出来事は拾われないので、見回りの手順 3 が実際の状態から積み直す）。
+- 失敗したら、どこで止まったかを書く。推測で「できた」と書かない。置いたファイルは Nextcloud で大きさと長さを確かめる。
+
+## 届くもの（クラウドから）
+
+- 管理 API: `https://caster.image.club/api/...` に `CF-Access-Client-Id` / `CF-Access-Client-Secret`
+  （環境変数 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）。urllib は User-Agent を付けないと 403。
+- Nextcloud: WebDAV（`NEXTCLOUD_URL` / `NEXTCLOUD_USER` / `NEXTCLOUD_APP_PASSWORD`）。
+  収録は `2020_ImageCast/record/record_<年>/<収録日>/`。
+- Discord: Bot（`DISCORD_BOT_TOKEN`）。#編集 は `1582541253034250391`。
+- ElevenLabs Scribe（`ELEVENLABS_API_KEY`）。
+- Pasokon-M4 の Remote Control: `environment_id` は `env_015SpHPHd5dK4LmAZtW6UQbA`。

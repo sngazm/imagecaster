@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "../types";
+import { recordEvent } from "../services/events";
 
 /**
  * 編集の削除候補（/api/editing/* にマウント）
@@ -384,6 +385,12 @@ editing.post("/:ep/submit", async (c) => {
   if (by) dec.submittedBy = by;
   else delete dec.submittedBy;
   await writeJson(c.env, key, dec);
+  await recordEvent(c.env, {
+    type: "editing.submitted",
+    ep,
+    by: dec.submittedBy ?? "admin",
+    data: { submittedAt: dec.submittedAt },
+  });
   return c.json({ success: true, submittedAt: dec.submittedAt });
 });
 

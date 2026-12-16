@@ -51,6 +51,7 @@ export default defineConfig({
             { label: '切り抜き動画', slug: 'api/clips' },
             { label: '確認カード', slug: 'api/review-cards' },
             { label: '編集の削除候補', slug: 'api/editing' },
+            { label: '出来事', slug: 'api/events' },
           ],
         },
         {
@@ -65,6 +66,7 @@ export default defineConfig({
             { label: 'Spotify 連携', slug: 'features/spotify' },
             { label: '切り抜きの投稿', slug: 'features/clip-posting' },
             { label: 'OGP 画像', slug: 'features/ogp' },
+            { label: 'メインエージェント', slug: 'features/main-agent' },
           ],
         },
         {

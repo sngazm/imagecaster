@@ -15,6 +15,7 @@ podcast-platform/
 │   ├── web/            # 公開サイト（Astro SSG + Tailwind）
 │   ├── worker/         # API + Cron（Cloudflare Workers + Hono）
 │   └── docs/           # ドキュメントサイト（Astro Starlight）
+├── ops/                # メインエージェントの手順書（PLAYBOOK.md・handlers/・bin/）
 ├── packages/
 │   ├── shared/         # 共通型定義 ※未実装
 │   └── rss-generator/  # RSSフィード生成 ※未実装
@@ -82,6 +83,7 @@ pnpm test
   - `discord.test.ts` / `patreon.test.ts` - Discord への告知（新着エピソード・Patreon の投稿）
   - `review-cards.test.ts` - 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる）
   - `editing.test.ts` - 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range）
+  - `events.test.ts` - 出来事（積む・取りかかる・閉じる、エージェントを起こす）
 
 ### 新機能追加時
 
@@ -222,6 +224,18 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 ※ R2 は公開ドメインから読めるので、置き場所は `editing/{ep}-{token}/`（token は推測できない乱数）。
 荒編集を作るのは `scripts/roughcut/build.py`（手元の定期実行が拾う）。詳細は `apps/docs/.../api/editing.md`
 
+### Events（メインエージェントへの出来事）
+| Method | Path | 説明 |
+|--------|------|------|
+| GET | /api/events | 一覧（?status=open\|closed\|all・?ep・?episodeId・?type） |
+| POST | /api/events | 出来事を積む（積んだら定期実行を HTTP で起こす。2 分以内は省く） |
+| GET | /api/events/:id | 1 件 |
+| POST | /api/events/:id/claim | 取りかかる印（別の実行が 2 時間以内に付けていれば 409） |
+| PUT | /api/events/:id | 結果を付けて閉じる（done / failed / skipped） |
+
+※ Web は「何が起きたか」を積んで起こすだけ。何をするかはエージェントが `ops/PLAYBOOK.md` を見て決める。
+予約公開・予約投稿のような時刻どおりの機械的な約束だけは Worker に残す。詳細は `apps/docs/.../features/main-agent.md`
+
 ### Settings
 | Method | Path | 説明 |
 |--------|------|------|
@@ -299,6 +313,10 @@ podcast-bucket/
 │               └── v{n}/        # portrait.mp4 / landscape.mp4 / square.mp4 / draft.json / manifest.json
 ├── editing/
 │   └── {ep}-{token}/       # 荒編集の前の削除候補（candidates.json / decisions.json / build.json / audio/ / files/）
+├── events/
+│   ├── open/{id}.json      # メインエージェントの未処理の出来事
+│   ├── closed/{id}.json    # 済んだ出来事（結果つき）
+│   └── wake.json           # 最後に起こした結果
 ├── templates.json          # テンプレート一覧
 ├── index.json              # エピソード一覧 + Podcast設定
 ├── feed.xml                # RSSフィード
@@ -327,6 +345,7 @@ podcast-bucket/
 - `PATREON_WEBHOOK_SECRET` - Patreon の Webhook の secret（署名の検証）
 - `INSTAGRAM_ACCESS_TOKEN` - Instagram の長期トークン（切り抜きのリール投稿。60 日で切れる）
 - `CLOUDFLARE_API_TOKEN` - CF API トークン
+- `AGENT_FIRE_URL` / `AGENT_FIRE_TOKEN` - メインエージェント（定期実行）を起こす入口と専用トークン（無ければ見回りだけ）
 
 ### Admin
 環境変数は不要（Vite プロキシと Worker routes で自動的に `/api/*` にルーティング）

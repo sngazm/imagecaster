@@ -19,6 +19,8 @@ import { postClipToBluesky } from "./services/clip-post-bluesky";
 import { postClipToInstagram } from "./services/clip-post-instagram";
 import { reviewCards, pendingReviewCards } from "./routes/review-cards";
 import { editing } from "./routes/editing";
+import { events } from "./routes/events";
+import { recordEvent } from "./services/events";
 import { getIndex, saveIndex, findEpisodeBySlug, saveEpisodeMeta, syncPublishedIndex } from "./services/r2";
 import { regenerateFeed } from "./services/feed";
 import { queueBlueskyPost, handleBlueskyPosts } from "./services/bluesky";
@@ -209,6 +211,9 @@ api.route("/review-cards", pendingReviewCards);
 // 編集の削除候補（荒編集の前の取捨選択）
 api.route("/editing", editing);
 
+// 出来事（メインエージェントを起こす）
+api.route("/events", events);
+
 // 切り抜き動画のルートをマウント（/api/episodes/:id/clips/* の形式）
 api.route("/episodes", clips);
 
@@ -371,6 +376,7 @@ async function handleScheduledPublish(env: Env): Promise<void> {
     await syncPublishedIndex(env, meta);
     if (firstPublished) {
       await queueDiscordAnnouncement(env, meta.id);
+      await recordEvent(env, { type: "episode.published", episodeId: meta.id, by: "worker" });
     }
     updated = true;
 
