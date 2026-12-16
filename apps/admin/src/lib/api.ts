@@ -452,6 +452,14 @@ export interface EditingDecision {
   by?: string;
 }
 
+export interface EditingBuild {
+  submittedAt: string;
+  status: "building" | "done" | "failed";
+  file?: string;
+  message?: string;
+  at: string;
+}
+
 export interface EditingEpisode {
   ep: number;
   parts?: string[];
@@ -459,6 +467,9 @@ export interface EditingEpisode {
   createdAt: string;
   decisions: Record<string, EditingDecision>;
   note: string;
+  submittedAt?: string;
+  submittedBy?: string;
+  build?: EditingBuild;
 }
 
 export const editingAudioUrl = (ep: number, name: string) =>
@@ -677,9 +688,19 @@ export const api = {
     ),
 
   getEditingEpisodes: () =>
-    request<{ episodes: Array<{ ep: number; total: number; decided: number; createdAt: string }> }>(
-      `/api/editing`
-    ),
+    request<{
+      episodes: Array<{
+        ep: number;
+        total: number;
+        decided: number;
+        createdAt: string;
+        submittedAt?: string;
+        build?: EditingBuild;
+      }>;
+    }>(`/api/editing`),
+
+  submitEditing: (ep: number) =>
+    request<{ success: boolean; submittedAt: string }>(`/api/editing/${ep}/submit`, { method: "POST" }),
 
   getEditing: (ep: number) => request<EditingEpisode>(`/api/editing/${ep}`),
 

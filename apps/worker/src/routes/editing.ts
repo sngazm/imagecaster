@@ -37,10 +37,19 @@ export interface EditingCandidate {
   lines: EditingLine[];
 }
 
+/** 荒編集の素材の在りか（手元が荒編集を作るときに読む） */
+export interface EditingSource {
+  /** Nextcloud の収録フォルダ（例: 2020_ImageCast/record/record_2026/2026-12-15） */
+  dir: string;
+  /** ファイル順に、話者ごとのファイル名 */
+  parts: Record<string, string>[];
+}
+
 export interface EditingCandidates {
   ep: number;
   /** 編集前のファイル名（パート順） */
   parts?: string[];
+  source?: EditingSource;
   cands: EditingCandidate[];
   createdAt: string;
 }
@@ -58,10 +67,40 @@ export interface EditingDecisions {
   decisions: Record<string, EditingDecision>;
   note: string;
   noteAt?: string;
+  /** 「この内容で荒編集を作る」を押した時刻と人。押し直すと作り直す */
+  submittedAt?: string;
+  submittedBy?: string;
+}
+
+/** 荒編集づくりの状況（手元が書く） */
+export interface EditingBuild {
+  /** どの送信に対する結果か（decisions.submittedAt） */
+  submittedAt: string;
+  status: "building" | "done" | "failed";
+  /** できたファイル（Nextcloud 上のパス） */
+  file?: string;
+  message?: string;
+  at: string;
 }
 
 const CHOICES: Choice[] = ["cut", "keep", "adjust"];
 const AUDIO_NAME = /^[A-Za-z0-9_-]{1,64}\.mp3$/;
+/** 荒編集の材料（文字起こしの JSON など）。管理画面は使わない */
+const FILE_NAME = /^[A-Za-z0-9_-]{1,64}\.json$/;
+const BUILD_STATUS = ["building", "done", "failed"] as const;
+
+function validSource(x: unknown): x is EditingSource {
+  if (!x || typeof x !== "object") return false;
+  const s = x as Record<string, unknown>;
+  return (
+    typeof s.dir === "string" &&
+    Array.isArray(s.parts) &&
+    s.parts.length > 0 &&
+    s.parts.every(
+      (p) => p && typeof p === "object" && Object.values(p as object).every((v) => typeof v === "string"),
+    )
+  );
+}
 
 function parseEp(raw: string): number | null {
   const n = Number(raw);
@@ -133,9 +172,37 @@ editing.get("/", async (c) => {
     if (!cands) continue;
     const dec = (await readJson<EditingDecisions>(c.env, `${prefix}decisions.json`)) ?? emptyDecisions();
     const decided = cands.cands.filter((x) => dec.decisions[String(x.id)]?.v).length;
-    items.push({ ep, total: cands.cands.length, decided, createdAt: cands.createdAt });
+    const build = await readJson<EditingBuild>(c.env, `${prefix}build.json`);
+    items.push({
+      ep,
+      total: cands.cands.length,
+      decided,
+      createdAt: cands.createdAt,
+      submittedAt: dec.submittedAt,
+      build: build ?? undefined,
+    });
   }
   items.sort((a, b) => b.ep - a.ep);
+  return c.json({ episodes: items });
+});
+
+/**
+ * 荒編集を作る番の回（手元が拾う）。送信されていて、その送信に対する結果がまだ
+ * 「できた / 失敗」になっていないもの
+ */
+editing.get("/pending", async (c) => {
+  const listed = await c.env.R2_BUCKET.list({ prefix: "editing/", delimiter: "/" });
+  const items = [];
+  for (const prefix of listed.delimitedPrefixes) {
+    const ep = parseEp(prefix.slice("editing/".length).split("-")[0]);
+    if (!ep) continue;
+    const dec = await readJson<EditingDecisions>(c.env, `${prefix}decisions.json`);
+    if (!dec?.submittedAt) continue;
+    const build = await readJson<EditingBuild>(c.env, `${prefix}build.json`);
+    if (build && build.submittedAt === dec.submittedAt && build.status !== "building") continue;
+    items.push({ ep, submittedAt: dec.submittedAt, submittedBy: dec.submittedBy, build: build ?? undefined });
+  }
+  items.sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
   return c.json({ episodes: items });
 });
 
@@ -147,7 +214,15 @@ editing.get("/:ep", async (c) => {
   const cands = base ? await readJson<EditingCandidates>(c.env, `${base}candidates.json`) : null;
   if (!base || !cands) return c.json({ error: "Not found" }, 404);
   const dec = (await readJson<EditingDecisions>(c.env, `${base}decisions.json`)) ?? emptyDecisions();
-  return c.json({ ...cands, decisions: dec.decisions, note: dec.note });
+  const build = await readJson<EditingBuild>(c.env, `${base}build.json`);
+  return c.json({
+    ...cands,
+    decisions: dec.decisions,
+    note: dec.note,
+    submittedAt: dec.submittedAt,
+    submittedBy: dec.submittedBy,
+    build: build ?? undefined,
+  });
 });
 
 /**
@@ -159,7 +234,7 @@ editing.get("/:ep", async (c) => {
 editing.put("/:ep/candidates", async (c) => {
   const ep = parseEp(c.req.param("ep"));
   if (!ep) return c.json({ error: "Invalid episode number" }, 400);
-  let body: { cands?: unknown; parts?: unknown };
+  let body: { cands?: unknown; parts?: unknown; source?: unknown };
   try {
     body = await c.req.json();
   } catch {
@@ -171,9 +246,13 @@ editing.put("/:ep/candidates", async (c) => {
   const ids = body.cands.map((x) => x.id);
   if (new Set(ids).size !== ids.length) return c.json({ error: "Duplicate candidate id" }, 400);
   const parts = Array.isArray(body.parts) && body.parts.every((p) => typeof p === "string") ? (body.parts as string[]) : undefined;
+  if (body.source !== undefined && !validSource(body.source)) {
+    return c.json({ error: "source must be { dir, parts: [{speaker: file}] }" }, 400);
+  }
+  const source = body.source as EditingSource | undefined;
 
   const base = await ensureBase(c.env, ep);
-  const data: EditingCandidates = { ep, parts, cands: body.cands, createdAt: new Date().toISOString() };
+  const data: EditingCandidates = { ep, parts, source, cands: body.cands, createdAt: new Date().toISOString() };
   await writeJson(c.env, `${base}candidates.json`, data);
   return c.json({ success: true, total: data.cands.length });
 });
@@ -290,4 +369,72 @@ editing.put("/:ep/note", async (c) => {
   dec.noteAt = new Date().toISOString();
   await writeJson(c.env, key, dec);
   return c.json({ success: true });
+});
+
+/** 「この内容で荒編集を作る」（管理画面から）。押し直すと、その時点の選択で作り直す */
+editing.post("/:ep/submit", async (c) => {
+  const ep = parseEp(c.req.param("ep"));
+  if (!ep) return c.json({ error: "Invalid episode number" }, 400);
+  const base = await findBase(c.env, ep);
+  if (!base) return c.json({ error: "Not found" }, 404);
+  const key = `${base}decisions.json`;
+  const dec = (await readJson<EditingDecisions>(c.env, key)) ?? emptyDecisions();
+  dec.submittedAt = new Date().toISOString();
+  const by = c.req.header("Cf-Access-Authenticated-User-Email");
+  if (by) dec.submittedBy = by;
+  else delete dec.submittedBy;
+  await writeJson(c.env, key, dec);
+  return c.json({ success: true, submittedAt: dec.submittedAt });
+});
+
+/** 荒編集づくりの状況を付ける（手元から） */
+editing.put("/:ep/build", async (c) => {
+  const ep = parseEp(c.req.param("ep"));
+  if (!ep) return c.json({ error: "Invalid episode number" }, 400);
+  const base = await findBase(c.env, ep);
+  if (!base) return c.json({ error: "Not found" }, 404);
+  let body: { submittedAt?: unknown; status?: unknown; file?: unknown; message?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON" }, 400);
+  }
+  if (typeof body.submittedAt !== "string") return c.json({ error: "submittedAt is required" }, 400);
+  if (!BUILD_STATUS.includes(body.status as EditingBuild["status"])) {
+    return c.json({ error: "status must be building, done or failed" }, 400);
+  }
+  const build: EditingBuild = {
+    submittedAt: body.submittedAt,
+    status: body.status as EditingBuild["status"],
+    ...(typeof body.file === "string" ? { file: body.file } : {}),
+    ...(typeof body.message === "string" ? { message: body.message } : {}),
+    at: new Date().toISOString(),
+  };
+  await writeJson(c.env, `${base}build.json`, build);
+  return c.json({ success: true, build });
+});
+
+/** 荒編集の材料を置く・読む（手元どうしの受け渡し。文字起こしの JSON など） */
+editing.put("/:ep/files/:name", async (c) => {
+  const ep = parseEp(c.req.param("ep"));
+  const name = c.req.param("name");
+  if (!ep || !FILE_NAME.test(name)) return c.json({ error: "Invalid path" }, 400);
+  const base = await findBase(c.env, ep);
+  if (!base) return c.json({ error: "Put candidates first" }, 404);
+  const body = await c.req.arrayBuffer();
+  if (body.byteLength === 0) return c.json({ error: "Empty body" }, 400);
+  await c.env.R2_BUCKET.put(`${base}files/${name}`, body, {
+    httpMetadata: { contentType: "application/json" },
+  });
+  return c.json({ success: true });
+});
+
+editing.get("/:ep/files/:name", async (c) => {
+  const ep = parseEp(c.req.param("ep"));
+  const name = c.req.param("name");
+  if (!ep || !FILE_NAME.test(name)) return c.json({ error: "Invalid path" }, 400);
+  const base = await findBase(c.env, ep);
+  const obj = base ? await c.env.R2_BUCKET.get(`${base}files/${name}`) : null;
+  if (!obj) return c.json({ error: "Not found" }, 404);
+  return new Response(obj.body, { headers: { "Content-Type": "application/json" } });
 });
