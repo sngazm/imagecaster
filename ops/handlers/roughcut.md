@@ -11,4 +11,6 @@
 2. `NEEDS_JUDGMENT` と出た回は、`/tmp/roughcut/<回>/judge.json` のメモと「範囲を直す」を読んで
    `/tmp/roughcut/<回>/cuts.json`（`[[part, s, e], ...]`、編集前の秒）を直し、`python3 build.py make <回> --cuts /tmp/roughcut/<回>/cuts.json`。
    判断できないメモは **残す側** に倒し、Discord の回スレッドにそのことを一言添える。
-3. `done "<置いたファイル名>"` で閉じる。失敗したら `failed "<止まった場所>"` で閉じ、Discord に短く知らせる。
+3. `done "<置いたファイル名>"` で閉じる。`build.py make` は切った区間を `files/cuts.json` に残し、
+   `roughcut.done` を積む（起こさない）。続けてそれを拾い、[draft.md](draft.md) に進む。
+4. 失敗したら `failed "<止まった場所>"` で閉じ、Discord に短く知らせる。

@@ -26,7 +26,8 @@ editing/{ep}-{token}/
 ├── decisions.json    # 人が決めた結果と全体メモ、送信した時刻
 ├── build.json        # 荒編集づくりの状況（手元が書く）
 ├── audio/            # 候補ごとの前後の音声（{id}_before.mp3 / {id}_after.mp3）
-└── files/            # 荒編集の材料（文字起こしの JSON。stt_{part}_{speaker}.json）
+└── files/            # 荒編集の材料（文字起こしの JSON。stt_{part}_{speaker}.json）、
+                      # 荒編集で切った区間 cuts.json、切った後の文字起こし edited_transcript.json
 ```
 
 ## 候補の形
@@ -87,5 +88,7 @@ interface EditingDecision {
    「切る」の候補を切り、「範囲を直す」やメモがあれば読んで区間を直してから作る
 3. できたアーカイブを Nextcloud の収録フォルダに `0xxx_rough — Archive.zip` で置く（上書きしない。あれば `_2`）
 4. Discord の #編集 の回のスレッド（「#296」）に知らせ、`PUT /build` で管理画面に結果を出す
+5. 切った区間を `files/cuts.json` に残し、`roughcut.done` を積む。メインエージェントが荒編集の上の文字起こし
+   （`files/edited_transcript.json`）を作り、新しい回を下書きで作って参考リンクの候補（用語集）を入れる（`ops/handlers/draft.md`）
 
 送信後に選び直して送り直すと `submittedAt` が新しくなり、もう一度拾われる。

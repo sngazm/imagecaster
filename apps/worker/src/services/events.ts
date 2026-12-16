@@ -17,6 +17,7 @@ export const EVENT_TYPES = [
   "recording.found",
   "rx.done",
   "editing.submitted",
+  "roughcut.done",
   "episode.audio_uploaded",
   "transcription.completed",
   "episode.published",
