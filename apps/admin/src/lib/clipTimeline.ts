@@ -147,6 +147,12 @@ export function subAt(shown: PlacedSub[], tau: number, hold: number): PlacedSub 
   return null;
 }
 
+/**
+ * 字幕を読み上げに合わせて塗り変える（カラオケ式）か。2026-12 にやめた。
+ * 動画側（imagecaster-video の config.KARAOKE、既定オフ）と揃える。
+ */
+export const KARAOKE = false;
+
 const codePoints = (s: string) => [...s].length;
 
 /**

@@ -10,7 +10,7 @@ import {
   subtitleTop,
 } from "../../lib/clipGlyphs";
 import type { ClipLayout } from "../../lib/clipGlyphs";
-import { cardAt, drawCard, fadeAt, spokenInRows, subAt, subtitleShiftFor } from "../../lib/clipTimeline";
+import { KARAOKE, cardAt, drawCard, fadeAt, spokenInRows, subAt, subtitleShiftFor } from "../../lib/clipTimeline";
 import type { PlacedSub, Timeline } from "../../lib/clipTimeline";
 
 /**
@@ -148,7 +148,7 @@ function paint(
       rows: placed.sub.rows,
       layout,
       edge: m.speakers[placed.sub.speaker] ?? m.unknownSpeaker,
-      spoken: spokenInRows(placed, tau),
+      spoken: KARAOKE ? spokenInRows(placed, tau) : Number.POSITIVE_INFINITY,
       shift,
     });
   }
