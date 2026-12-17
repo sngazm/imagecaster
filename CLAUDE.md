@@ -80,6 +80,7 @@ pnpm test
   - `import.test.ts` - RSSインポート、デプロイ状況
   - `clip-posts.test.ts` / `clip-post-bluesky.test.ts` / `clip-post-instagram.test.ts` - 切り抜きの投稿（骨組み・手で出す投稿先・Bluesky・Instagram）
   - `bluesky.test.ts` - エピソードの Bluesky への投稿（ページが出てから、OGP 画像を付けて出す）
+  - `post-text.test.ts` - 投稿文を改行なしの 1 行にする
   - `discord.test.ts` / `patreon.test.ts` - Discord への告知（新着エピソード・Patreon の投稿）
   - `review-cards.test.ts` - 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる）
   - `editing.test.ts` - 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range）

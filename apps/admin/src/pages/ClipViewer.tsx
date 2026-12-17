@@ -21,6 +21,7 @@ import { ClipStage } from "../components/clip/ClipStage";
 import { ClipTimeline } from "../components/clip/ClipTimeline";
 import { ClipSubList } from "../components/clip/ClipSubList";
 import { DateTimePicker } from "../components/DateTimePicker";
+import { flattenPostText } from "../lib/postText";
 
 /**
  * 切り抜きを、動画にする前に確かめて直す。
@@ -571,6 +572,7 @@ function Approval({
       <div>
         <label className="label mb-1 block">本文</label>
         <textarea className="input w-full text-sm" rows={3} value={postText} onChange={(e) => setPostText(e.target.value)} />
+        <p className="mt-1 text-xs text-[var(--color-text-muted)]">改行は投稿のときに取り、1 行で出します</p>
       </div>
       <div className="space-y-2">
         <span className="label block">投稿先</span>
@@ -644,7 +646,7 @@ function Posts({
   };
 
   const copy = async () => {
-    await navigator.clipboard.writeText(clip.postText);
+    await navigator.clipboard.writeText(flattenPostText(clip.postText));
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -655,7 +657,7 @@ function Posts({
     <div className="space-y-3">
       {hasManual && clip.postText && (
         <div className="rounded border border-[var(--color-border)] p-3 text-sm">
-          <p className="whitespace-pre-wrap">{clip.postText}</p>
+          <p>{flattenPostText(clip.postText)}</p>
           <button type="button" className="btn btn-ghost mt-2 px-2 py-1 text-xs" onClick={copy}>
             {copied ? "コピーしました" : "本文をコピー"}
           </button>

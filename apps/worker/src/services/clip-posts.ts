@@ -3,6 +3,7 @@ import type { Env, ClipMeta, ClipPostTarget, EpisodeMeta } from "../types";
 import { CLIP_POST_MAX_ATTEMPTS, CLIP_POST_TARGETS } from "../types";
 import { clipsPrefix, readClip, saveClip, settlePublished } from "../routes/clips";
 import { findEpisodeBySlug, getIndex } from "./r2";
+import { flattenPostText } from "./post-text";
 
 /**
  * 描き終わった切り抜きを、予定の時刻に投稿する。Cron（5 分おき）から呼ばれる。
@@ -22,6 +23,7 @@ export interface PostContext {
   /** 出す動画（R2 のキーと公開 URL）。投稿先に選ばれたレイアウトのもの */
   videoKey: string;
   videoUrl: string;
+  /** 投稿文。改行は取ってある（1 行） */
   text: string;
   /** 前の回が控えた途中経過。初回は undefined */
   state: unknown;
@@ -80,7 +82,7 @@ export async function postClip(
         episode,
         videoKey,
         videoUrl: `${env.R2_PUBLIC_URL}/${videoKey}`,
-        text: clip.postText,
+        text: flattenPostText(clip.postText),
         state: post.state,
       });
       if (result.done) {

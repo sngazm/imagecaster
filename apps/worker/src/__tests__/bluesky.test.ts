@@ -35,7 +35,7 @@ describe("エピソードの Bluesky への投稿", () => {
       artworkUrl: null,
       audioUrl: "",
       blueskyPostEnabled: true,
-      blueskyPostText: "公開しました {{EPISODE_URL}}",
+      blueskyPostText: "公開しました\n{{EPISODE_URL}}",
       blueskyPostedAt: null,
       ...over,
     }) as EpisodeMeta;

@@ -48,11 +48,15 @@ describe("切り抜きの投稿", () => {
   };
 
   /** 描き終わって投稿待ちになった切り抜きを用意する */
-  const rendered = async (publishAt: string, posts: Record<string, unknown> = {}) => {
+  const rendered = async (
+    publishAt: string,
+    posts: Record<string, unknown> = {},
+    postText = "本文"
+  ) => {
     // 索引は最初の巡回で作られる。作ってからでないと、投稿待ちに載らない
     await SELF.fetch("http://localhost/api/clips/pending");
     await send("PUT", "/c1", { label: "テスト", draft });
-    await send("PUT", "/c1/status", { status: "approved", publishAt, postText: "本文", posts });
+    await send("PUT", "/c1/status", { status: "approved", publishAt, postText, posts });
     const res = await send("POST", "/c1/versions", {
       revision: 1,
       layouts: ["portrait", "landscape", "square"],
@@ -84,6 +88,17 @@ describe("切り抜きの投稿", () => {
     ]);
     expect(seen[0].text).toBe("本文");
     expect(seen[0].videoUrl).toContain("/clips/c1/v1/square.mp4");
+  });
+
+  it("本文は改行を取って 1 行で渡す", async () => {
+    await rendered(
+      PAST,
+      { x: { enabled: false }, youtube: { enabled: false }, instagram: { enabled: false } },
+      "子どもは光に願い事、\n大人はLEDを数える\nhttps://cast.image.club/episodes/295/"
+    );
+    const seen: PostContext[] = [];
+    await handleClipPosts(env, { bluesky: async (ctx) => (seen.push(ctx), { done: true, url: "b" }) });
+    expect(seen[0].text).toBe("子どもは光に願い事、大人はLEDを数える https://cast.image.club/episodes/295/");
   });
 
   it("全部出たら published になり、もう呼ばれない", async () => {
