@@ -146,7 +146,7 @@ sidebar:
 
 - `approved` のとき、その時点の下書きの `revision` が `approvedRevision` に控えられます
 - `publishAt` が無ければ、描くだけで投稿しません
-- `posts` は送った投稿先だけが変わります。既定のレイアウトは X が横、Bluesky が正方形、
+- `posts` は送った投稿先だけが変わります。既定のレイアウトは X と Discord が横、Bluesky が正方形、
   YouTube と Instagram が縦です
 - 下書きが無い切り抜き（下書きの仕組みより前に作られたもの）には OK を出せません（`409`）
 
@@ -193,7 +193,7 @@ sidebar:
 
 ### POST `/api/episodes/:id/clips/:clipId/posts/:target`
 
-`target` は `bluesky` / `x` / `youtube` / `instagram`。描き終わった（`rendered` / `published`）切り抜きにだけ使えます。
+`target` は `bluesky` / `x` / `youtube` / `instagram` / `discord`。描き終わった（`rendered` / `published`）切り抜きにだけ使えます。
 
 ```json
 { "action": "done", "url": "https://x.com/…/status/…" }

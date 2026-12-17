@@ -48,7 +48,9 @@ describe("切り抜きの投稿", () => {
   };
 
   /** 描き終わって投稿待ちになった切り抜きを用意する */
-  const rendered = async (publishAt: string, posts: Record<string, unknown> = {}) => {
+  const rendered = async (publishAt: string, given: Record<string, unknown> = {}) => {
+    // Discord は既定で出す先だが、ここで確かめたいのは骨組みなので、指定が無ければ外す
+    const posts = { discord: { enabled: false }, ...given };
     // 索引は最初の巡回で作られる。作ってからでないと、投稿待ちに載らない
     await SELF.fetch("http://localhost/api/clips/pending");
     await send("PUT", "/c1", { label: "テスト", draft });

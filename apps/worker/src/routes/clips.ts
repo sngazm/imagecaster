@@ -61,6 +61,8 @@ const DEFAULT_POST_LAYOUT: Record<ClipPostTarget, ClipLayoutName> = {
   x: "landscape",
   youtube: "portrait",
   instagram: "portrait",
+  // 番組の Discord チャンネル。動画は URL の埋め込みで出るので、横長がいちばん大きく見える
+  discord: "landscape",
 };
 
 function defaultPosts(): Record<ClipPostTarget, ClipPost> {
