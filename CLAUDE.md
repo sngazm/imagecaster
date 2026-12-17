@@ -78,7 +78,7 @@ pnpm test
   - `settings.test.ts` - 設定管理
   - `templates.test.ts` - テンプレートCRUD
   - `import.test.ts` - RSSインポート、デプロイ状況
-  - `clip-posts.test.ts` / `clip-post-bluesky.test.ts` / `clip-post-instagram.test.ts` - 切り抜きの投稿（骨組み・手で出す投稿先・Bluesky・Instagram）
+  - `clip-posts.test.ts` / `clip-post-bluesky.test.ts` / `clip-post-instagram.test.ts` / `clip-post-discord.test.ts` - 切り抜きの投稿（骨組み・手で出す投稿先・Bluesky・Instagram・Discord）
   - `bluesky.test.ts` - エピソードの Bluesky への投稿（ページが出てから、OGP 画像を付けて出す）
   - `discord.test.ts` / `patreon.test.ts` - Discord への告知（新着エピソード・Patreon の投稿）
   - `review-cards.test.ts` - 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる）
@@ -341,7 +341,7 @@ podcast-bucket/
 - `R2_SECRET_ACCESS_KEY` - R2 APIシークレット
 - `BLUESKY_IDENTIFIER` - Blueskyアカウント
 - `BLUESKY_PASSWORD` - Blueskyアプリパスワード
-- `DISCORD_WEBHOOK_URL` - Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知）
+- `DISCORD_WEBHOOK_URL` - Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知、切り抜き動画の投稿）
 - `PATREON_WEBHOOK_SECRET` - Patreon の Webhook の secret（署名の検証）
 - `INSTAGRAM_ACCESS_TOKEN` - Instagram の長期トークン（切り抜きのリール投稿。60 日で切れる）
 - `CLOUDFLARE_API_TOKEN` - CF API トークン

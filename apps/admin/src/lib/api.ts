@@ -1173,7 +1173,7 @@ export async function fetchTranscriptSegments(
 
 export type ClipStatus = "draft" | "approved" | "rendered" | "published" | "rejected";
 export type ClipLayoutName = "portrait" | "landscape" | "square";
-export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram";
+export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram" | "discord";
 
 export interface ClipListEntry {
   id: string;

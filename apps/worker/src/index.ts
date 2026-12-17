@@ -17,6 +17,7 @@ import { clips, pendingClips } from "./routes/clips";
 import { handleClipPosts, registerPoster } from "./services/clip-posts";
 import { postClipToBluesky } from "./services/clip-post-bluesky";
 import { postClipToInstagram } from "./services/clip-post-instagram";
+import { postClipToDiscord } from "./services/clip-post-discord";
 import { reviewCards, pendingReviewCards } from "./routes/review-cards";
 import { editing } from "./routes/editing";
 import { events } from "./routes/events";
@@ -32,6 +33,7 @@ import { refineAndSave } from "./services/transcript-refine";
 // 切り抜きの投稿先のうち、Worker から出すもの
 registerPoster("bluesky", postClipToBluesky);
 registerPoster("instagram", postClipToInstagram);
+registerPoster("discord", postClipToDiscord);
 
 const app = new Hono<{ Bindings: Env }>();
 

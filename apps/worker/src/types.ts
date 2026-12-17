@@ -820,9 +820,9 @@ export type ClipLayoutName = "portrait" | "landscape" | "square";
 
 export const CLIP_LAYOUTS: ClipLayoutName[] = ["portrait", "landscape", "square"];
 
-export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram";
+export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram" | "discord";
 
-export const CLIP_POST_TARGETS: ClipPostTarget[] = ["bluesky", "x", "youtube", "instagram"];
+export const CLIP_POST_TARGETS: ClipPostTarget[] = ["bluesky", "x", "youtube", "instagram", "discord"];
 
 /**
  * 人が手で出す投稿先。Worker は触らず、管理画面が動画と本文を並べて、出したら印を付けてもらう。
