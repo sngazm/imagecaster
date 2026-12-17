@@ -49,6 +49,17 @@ export function registerPoster(target: ClipPostTarget, poster: Poster): void {
   workerPosters[target] = poster;
 }
 
+/**
+ * 投稿文は改行せず 1 行にする（見出しの 2 行と URL をそのまま並べると、投稿先で間延びする）。
+ * 句読点・閉じかっこで終わる行はそのまま詰め、それ以外は空白 1 つでつなぐ。
+ */
+export function oneLine(text: string): string {
+  return text
+    .replace(/([、。！？!?」』）)])[ \t]*\r?\n\s*/g, "$1")
+    .replace(/\s*\r?\n\s*/g, " ")
+    .trim();
+}
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
 
 /**
@@ -80,7 +91,7 @@ export async function postClip(
         episode,
         videoKey,
         videoUrl: `${env.R2_PUBLIC_URL}/${videoKey}`,
-        text: clip.postText,
+        text: oneLine(clip.postText),
         state: post.state,
       });
       if (result.done) {

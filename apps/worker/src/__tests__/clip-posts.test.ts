@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { SELF, env } from "cloudflare:test";
-import { handleClipPosts } from "../services/clip-posts";
+import { handleClipPosts, oneLine } from "../services/clip-posts";
 import type { Posters, PostContext } from "../services/clip-posts";
 
 /**
@@ -214,5 +214,18 @@ describe("切り抜きの投稿", () => {
     expect(clip.posts.x.postedAt).toBeNull();
     expect(clip.posts.x.attempts ?? 0).toBe(0);
     expect(clip.status).toBe("rendered");
+  });
+});
+
+describe("投稿文を 1 行にする", () => {
+  it("見出しの 2 行と URL を改行なしでつなぐ", () => {
+    expect(oneLine("子どもは光に願い事、\n大人はLEDを数える\nhttps://cast.image.club/episodes/295/")).toBe(
+      "子どもは光に願い事、大人はLEDを数える https://cast.image.club/episodes/295/"
+    );
+  });
+  it("句読点で終わらない行は空白でつなぐ", () => {
+    expect(oneLine("Claude Codeで開発してたら\r\nほぼたまごっちのお世話だった")).toBe(
+      "Claude Codeで開発してたら ほぼたまごっちのお世話だった"
+    );
   });
 });
