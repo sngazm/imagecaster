@@ -324,6 +324,7 @@ function Editor({ episodeId, clip, initial, audioUrl, onClip, onReload }: Editor
           layoutName={layoutName}
           getTime={getTime}
           showGuides={showGuides}
+          number={episodeId}
         />
       </div>
 
@@ -369,6 +370,8 @@ function Editor({ episodeId, clip, initial, audioUrl, onClip, onReload }: Editor
         </div>
       )}
       {save === "error" && <p className="mb-4 text-sm text-error">{saveError}</p>}
+
+      <Heading draft={draft} editable={editable} onChange={change} />
 
       <Cards
         draft={draft}
@@ -428,6 +431,43 @@ function SaveBadge({ state }: { state: SaveState }) {
 function formatTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** 左上に出す見出し。2 行まで。番組の概要文のような調子で、固有名は入れる */
+function Heading({
+  draft,
+  editable,
+  onChange,
+}: {
+  draft: ClipDraft;
+  editable: boolean;
+  onChange: (d: ClipDraft) => void;
+}) {
+  const rows = [draft.heading?.[0] ?? "", draft.heading?.[1] ?? ""];
+  const set = (i: number, v: string) => {
+    const next = [...rows];
+    next[i] = v;
+    onChange({ ...draft, heading: next[1] ? next : next[0] ? [next[0]] : [] });
+  };
+  return (
+    <div className="mb-4">
+      <h2 className="label mb-2">見出し（左上・2 行まで）</h2>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {rows.map((row, i) => (
+          <input
+            key={i}
+            type="text"
+            className="input flex-1"
+            value={row}
+            disabled={!editable}
+            maxLength={24}
+            placeholder={i === 0 ? "1 行目" : "2 行目"}
+            onChange={(e) => set(i, e.target.value)}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** 画面中央に出す画像。出す時刻を動かすか、外すかだけ。選び直すのは手元の仕事 */

@@ -188,7 +188,7 @@ const isRange = (r: unknown): r is { start: number; end: number } =>
  * 下書きとして形が成り立っているか。成り立っていなければ理由を返す
  */
 function draftProblem(draft: DraftBody): string | null {
-  const { speed, gap, edgeFade, lead, trail, audio, pool, spans, subs, cards } = draft;
+  const { speed, gap, edgeFade, lead, trail, audio, pool, spans, subs, cards, heading, cgs } = draft;
   if (!isNum(speed) || speed < CLIP_SPEED_RANGE[0] || speed > CLIP_SPEED_RANGE[1]) {
     return `speed は ${CLIP_SPEED_RANGE[0]}〜${CLIP_SPEED_RANGE[1]} の数です`;
   }
@@ -267,6 +267,22 @@ function draftProblem(draft: DraftBody): string | null {
       return `cards[${i}]: at / word / image が揃っていません`;
     }
   }
+
+  if (heading !== undefined) {
+    if (!Array.isArray(heading) || heading.length > 2 || !heading.every((r) => typeof r === "string")) {
+      return "heading は 2 行までの文字列の並びです";
+    }
+    if (heading.some((r) => charCount(r) > 30)) return "heading は 1 行 30 字までです";
+  }
+  if (cgs !== undefined) {
+    if (!Array.isArray(cgs)) return "cgs が並びではありません";
+    for (const [i, cg] of cgs.entries()) {
+      if (!cg || !isNum(cg.at) || typeof cg.video !== "string" || !/^https:\/\//.test(cg.video)) {
+        return `cgs[${i}]: at / video（https の URL）が揃っていません`;
+      }
+      if (!isNum(cg.length) || cg.length <= 0 || cg.length > 20) return `cgs[${i}]: length は 0〜20 秒の数です`;
+    }
+  }
   return null;
 }
 
@@ -334,6 +350,9 @@ clips.put("/:id/clips/:clipId", async (c) => {
     ...body.draft,
     speed: body.draft.speed ?? previous?.speed ?? CLIP_DEFAULT_SPEED,
     cards: body.draft.cards ?? [],
+    // 管理画面で書いた見出しと、あとから付けた CG は、置き直しても残す
+    heading: body.draft.heading ?? previous?.heading,
+    cgs: body.draft.cgs ?? previous?.cgs,
   };
   const problem = draftProblem(draft);
   if (problem) return c.json({ error: problem }, 400);
@@ -432,6 +451,8 @@ clips.put("/:id/clips/:clipId/draft", async (c) => {
     spans: body.spans ?? current.spans,
     subs: body.subs ?? current.subs,
     cards: body.cards ?? current.cards,
+    heading: body.heading ?? current.heading,
+    cgs: body.cgs ?? current.cgs,
   };
   const problem = draftProblem(next);
   if (problem) return c.json({ error: problem }, 400);

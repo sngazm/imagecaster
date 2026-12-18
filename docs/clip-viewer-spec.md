@@ -94,9 +94,17 @@ episodes/{storageKey}/clips/
       "skip": false
     }
   ],
-  "cards": [{ "at": 489.0, "word": "…", "image": "https://…" }]
+  "cards": [{ "at": 489.0, "word": "…", "image": "https://…" }],
+  "heading": ["Claude Codeで開発してたら", "ほぼたまごっちのお世話だった"],
+  "cgs": [{ "at": 1338.2, "video": "https://…/c1.mp4", "length": 6 }]
 }
 ```
+
+- `heading` は左上の白い帯（下にティールの線）に出す見出し。右端には白いタブで「Image Cast」と
+  「#回番号」を出す。動画とプレビューで同じ置き方（向こうの `render.py` の `_build_chrome` ⇔
+  こちらの `clipHeading.ts`）
+- `cgs` は CG のカットイン（再現 V）。4:3 の動画を白い縁つきで出し、出ている間は字幕を決まった量だけ
+  下げる。動画が終わったら最後のコマで少し止めてから消える（秒数は `clip-metrics.json` の `timing`）
 
 - **時刻はすべてエピソードの音声上の秒。** 繋いだあとの時刻は持たない。区間の並びから
   そのつど計算する（下の「繋いだあとの時刻」）。端を動かすたびに全部の字幕を書き換えずに済む

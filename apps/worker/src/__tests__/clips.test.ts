@@ -221,6 +221,30 @@ describe("Clips API", () => {
       expect((await send("PUT", "/c1/draft", { ...saved, speed: 3 })).status).toBe(400);
     });
 
+    it("見出しを 2 行まで書け、置き直しても残る", async () => {
+      await placeDraft();
+      const draft = await getDraft();
+      const heading = ["Claude Codeで開発してたら", "ほぼたまごっちのお世話だった"];
+      const saved = await (await send("PUT", "/c1/draft", { ...draft, heading })).json();
+      expect(saved.heading).toEqual(heading);
+      expect((await send("PUT", "/c1/draft", { ...saved, heading: ["1", "2", "3"] })).status).toBe(400);
+
+      await placeDraft();
+      expect((await getDraft()).heading).toEqual(heading);
+    });
+
+    it("CG のカットインを持てる。URL と秒数が無いものは受け取らない", async () => {
+      await placeDraft();
+      const draft = await getDraft();
+      const cgs = [{ at: 646, video: "https://example.com/c1.mp4", length: 6 }];
+      const saved = await (await send("PUT", "/c1/draft", { ...draft, cgs })).json();
+      expect(saved.cgs).toEqual(cgs);
+      const bad = [{ at: 646, video: "c1.mp4", length: 6 }];
+      expect((await send("PUT", "/c1/draft", { ...saved, cgs: bad })).status).toBe(400);
+      const long = [{ at: 646, video: "https://example.com/c1.mp4", length: 60 }];
+      expect((await send("PUT", "/c1/draft", { ...saved, cgs: long })).status).toBe(400);
+    });
+
     it("区間の端を pool の外へは動かせない", async () => {
       await placeDraft();
       const draft = await getDraft();

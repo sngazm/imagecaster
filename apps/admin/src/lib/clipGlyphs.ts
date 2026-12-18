@@ -24,8 +24,26 @@ export interface ClipLayout {
   card_h: number;
   card_radius: number;
   card_pad: number;
+  /** 0 でなければカードの上端をここに揃える */
+  card_top: number;
+  /** 画像をこの倍率までは拡大する */
+  card_upscale: number;
+  /** 左上の見出しと右端の回番号のタブ */
+  head_y: number;
+  head_size: number;
+  head_tab_below: boolean;
+  /** CG のカットイン（白い縁の内側の位置と大きさ） */
+  cg_x: number;
+  cg_y: number;
+  cg_w: number;
+  cg_h: number;
+  /** CG が出ている間、字幕を下げる量 */
+  cg_sub_shift: number;
   sub_center_y: number;
   sub_bottom: number;
+  sub_bottom_min: number;
+  /** 0 でなければ、字幕の上端をカードの下端＋これに置く（下端は sub_bottom_min〜sub_bottom） */
+  sub_card_gap: number;
   sub_max_w: number;
   sub_size: number;
   sub_line_gap: number;
@@ -46,6 +64,8 @@ export interface ClipMetrics {
   /** 背景の上端と下端の色 */
   background: number[][];
   card: { bg: number[]; edge: number[] };
+  /** 見出しとタブの色 */
+  head: { bg: number[]; ink: number[]; sub: number[]; line: number[] };
   /** 出入りの秒数 */
   timing: {
     subHold: number;
@@ -55,6 +75,10 @@ export interface ClipMetrics {
     fade: number;
     /** 本編のあとに出す、サムネイルとエピソード名のカードの長さ */
     endCard: number;
+    /** CG の出入り。動画が終わったら最後のコマで cgTail 秒止めてから消す */
+    cgIn: number;
+    cgOut: number;
+    cgTail: number;
   };
   layouts: Record<string, ClipLayout>;
 }
@@ -145,7 +169,7 @@ export function dimColor(edge: Rgb, text: Rgb): number[] {
 }
 
 /** Python の round()（偶数丸め）。色や座標の丸めを向こうと 1 も違えないため */
-function pyRound(v: number): number {
+export function pyRound(v: number): number {
   const f = Math.floor(v);
   const d = v - f;
   if (d < 0.5) return f;
@@ -172,12 +196,27 @@ export function subtitleBox(layout: ClipLayout, rowCount: number) {
 
 /**
  * 箱の上端。ふだんは画面の真ん中、画像カードが出ている間（shift = 1）は下へ避ける。
+ * cardBottom はそのカードの下端（card_top のあるレイアウトだけ使う）。CG が出ている間は
+ * 決まった量（cg_sub_shift × cg）だけ下げる
  */
-export function subtitleTop(layout: ClipLayout, rowCount: number, shift: number): number {
+export function subtitleTop(
+  layout: ClipLayout,
+  rowCount: number,
+  shift: number,
+  cardBottom: number | null = null,
+  cg = 0
+): number {
   const { height } = subtitleBox(layout, rowCount);
   const middle = layout.sub_center_y - Math.floor(height / 2);
-  const lowered = layout.sub_bottom - height;
-  return pyRound(middle + (lowered - middle) * shift);
+  let bottom = layout.sub_bottom;
+  if (layout.sub_card_gap && cardBottom !== null) {
+    const want = cardBottom + layout.sub_card_gap + height;
+    bottom = Math.min(layout.sub_bottom, Math.max(layout.sub_bottom_min, want));
+  }
+  const lowered = bottom - height;
+  let top = pyRound(middle + (lowered - middle) * shift);
+  if (cg > 0) top = pyRound(top + layout.cg_sub_shift * cg);
+  return top;
 }
 
 export interface DrawSubtitleOptions {
@@ -189,6 +228,10 @@ export interface DrawSubtitleOptions {
   spoken: number;
   /** 0 = 真ん中、1 = 画像カードを避けて下 */
   shift?: number;
+  /** 出ている（直前まで出ていた）カードの下端 */
+  cardBottom?: number | null;
+  /** CG の出ている度合い（0〜1） */
+  cg?: number;
 }
 
 /**
@@ -198,11 +241,11 @@ export interface DrawSubtitleOptions {
 export function drawSubtitle(
   ctx: CanvasRenderingContext2D,
   table: GlyphTable,
-  { rows, layout, edge, spoken, shift = 0 }: DrawSubtitleOptions,
+  { rows, layout, edge, spoken, shift = 0, cardBottom = null, cg = 0 }: DrawSubtitleOptions,
 ): void {
   const m = table.metrics;
   const box = subtitleBox(layout, rows.length);
-  const top = subtitleTop(layout, rows.length, shift);
+  const top = subtitleTop(layout, rows.length, shift, cardBottom, cg);
   const size = layout.sub_size;
 
   ctx.save();

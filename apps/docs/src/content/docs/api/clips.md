@@ -79,7 +79,9 @@ sidebar:
       "rows": ["節操もない"], "skip": false
     }
   ],
-  "cards": [{ "at": 489.0, "word": "…", "image": "https://…" }]
+  "cards": [{ "at": 489.0, "word": "…", "image": "https://…" }],
+  "heading": ["Claude Codeで開発してたら", "ほぼたまごっちのお世話だった"],
+  "cgs": [{ "at": 1338.2, "video": "https://…/c1.mp4", "length": 6 }]
 }
 ```
 
@@ -93,6 +95,8 @@ sidebar:
 | `spans` | **鳴らす順**に並んだ区間。元の音声での順とは限らない。`off: true` は鳴らさない | 端・間・外す／戻す |
 | `subs` | `pool` 全体の字幕。元の音声の順 | `rows` / `skip` / 割る・繋ぐ・足す |
 | `cards` | 画面中央に出す画像 | 時刻・外す |
+| `heading` | 左上の白い帯に出す見出し（2 行まで、1 行 30 字まで）。省略可。置き直しても残る | 書ける |
+| `cgs` | CG のカットイン。`at` に出し始め、`length` 秒（動画の長さ。いまは 6 秒）出して消える。`video` は https の URL。省略可。置き直しても残る | 変えられない（プレビューには出る） |
 
 - 時刻はすべて**エピソードの音声上の秒**です。繋いだあとの時刻は持たず、区間の並びから
   そのつど計算します。式は `docs/clip-viewer-spec.md` の「繋いだあとの時刻」にあります
@@ -118,7 +122,7 @@ sidebar:
 
 ### PUT `/api/episodes/:id/clips/:clipId/draft`
 
-管理画面が下書きを保存します。送るのは `revision` と、直した `speed` / `spans` / `subs` / `cards` です。
+管理画面が下書きを保存します。送るのは `revision` と、直した `speed` / `spans` / `subs` / `cards` / `heading` です。
 
 | 返り | どんなとき |
 |---|---|
