@@ -52,7 +52,10 @@ export interface ClipMetrics {
     cardIn: number;
     cardHold: number;
     cardOut: number;
+    /** 末尾の暗転の長さ */
     fade: number;
+    /** 冒頭の暗転の長さ（既定 0 = いきなり始める） */
+    fadeIn?: number;
     /** 本編のあとに出す、サムネイルとエピソード名のカードの長さ */
     endCard: number;
   };

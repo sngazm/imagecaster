@@ -188,7 +188,7 @@ function Editor({ episodeId, clip, initial, audioUrl, onClip, onReload }: Editor
   const spliceKey = JSON.stringify([draft.spans, draft.gap, draft.edgeFade]);
   useEffect(() => {
     if (!pool) return;
-    const url = URL.createObjectURL(pool.splice(draftRef.current, live.current.timeline, table.metrics.timing.fade));
+    const url = URL.createObjectURL(pool.splice(draftRef.current, live.current.timeline, table.metrics.timing.fade, table.metrics.timing.fadeIn ?? 0));
     setWavUrl(url);
     return () => URL.revokeObjectURL(url);
     // eslint-disable-next-line react-hooks/exhaustive-deps
