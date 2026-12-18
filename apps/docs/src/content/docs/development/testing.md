@@ -38,7 +38,7 @@ pnpm test
 | `bluesky.test.ts` | エピソードの Bluesky への投稿（ページが出るまで待つ、OGP 画像を付ける、失敗のやり直しと諦め） |
 | `discord.test.ts` | Discord への新着エピソードの告知（ページが出るまで待つ、失敗のやり直しと諦め、初めての公開だけ） |
 | `patreon.test.ts` | Patreon の投稿の告知（署名の検証、二重の告知の防止、id だけでも出せる） |
-| `review-cards.test.ts` | 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる） |
+| `review-cards.test.ts` | 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる、受け取ったら `review.ready` を積む） |
 | `editing.test.ts` | 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range） |
 | `events.test.ts` | 出来事（積む・取りかかる・閉じる、送信で積まれる、エージェントを起こす・2 分は省く・失敗したら起こし直す） |
 | `audio.test.ts` | 音声処理 |

@@ -38,6 +38,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 粗編集を作って収録フォルダに置く |
 | `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
 | `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 文字起こしの通読（いまは記録だけ） |
+| `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
 | `clip.approved` | [handlers/clips.md](handlers/clips.md) | 描画を頼む（いまは手元の定期実行が拾うので記録だけ） |
 | `clip.post_failed` | [handlers/clips.md](handlers/clips.md) | 原因を見て、直せるなら直す。無理なら聞く |

@@ -18,6 +18,7 @@ import {
   type IncomingCard,
 } from "../services/review-cards";
 import { validateTranscriptData } from "../services/vtt";
+import { recordEvent } from "../services/events";
 
 /**
  * 確認カード（/api/episodes/* にマウント）
@@ -146,6 +147,15 @@ reviewCards.put("/:id/review-cards", async (c) => {
   const segments = (await currentSegments(c.env, meta)) ?? [];
   const open = merged.filter((card) => isOpen(card, segments)).length;
   await syncReviewIndex(c.env, meta.id, open);
+
+  // 文字起こしのマシンは、通読（用語集）と校正（置換規則の提案）を送ったあと、最後にカードを
+  // 送ってくる。ここで「見直しの材料が揃った」とエージェントに知らせ、Discord に流してもらう
+  await recordEvent(c.env, {
+    type: "review.ready",
+    episodeId: meta.id,
+    by: "wsl",
+    data: { received: incoming.length, open },
+  });
 
   return c.json({ success: true, received: incoming.length, cards: merged.length, open });
 });
