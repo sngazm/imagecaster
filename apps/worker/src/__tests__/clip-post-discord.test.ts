@@ -45,9 +45,20 @@ describe("Discord への切り抜きの投稿", () => {
     });
     const result = await postClipToDiscord(context("https://discord.com/api/webhooks/1/secret"));
     expect(result).toEqual({ done: true, url: "https://discord.com/channels/g1/ch1/m1" });
+    expect(calls).toHaveLength(1);
     expect(new URL(calls[0].url).searchParams.get("wait")).toBe("true");
     expect(calls[0].body.content.endsWith(videoUrl)).toBe(true);
     expect(calls[0].body.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("返事にサーバーの id が無ければ、Webhook を GET して補う", async () => {
+    vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? new Response(JSON.stringify({ id: "m1", channel_id: "ch1" }), { status: 200 })
+        : new Response(JSON.stringify({ guild_id: "g9", channel_id: "ch1" }), { status: 200 })
+    );
+    const result = await postClipToDiscord(context("https://discord.com/api/webhooks/1/secret"));
+    expect(result).toEqual({ done: true, url: "https://discord.com/channels/g9/ch1/m1" });
   });
 
   it("失敗は例外で知らせ、Webhook の URL を含めない", async () => {

@@ -26,10 +26,25 @@ export function buildClipMessage(text: string, videoUrl: string): string {
   return head ? `${head}\n${videoUrl}` : videoUrl;
 }
 
-/** Webhook の URL から、出たメッセージへのリンクを作るのに要るチャンネルとサーバーは分からない。返ってきた中身から作る */
-function messageUrl(message: { id?: string; channel_id?: string; guild_id?: string }): string | null {
+interface Message {
+  id?: string;
+  channel_id?: string;
+  guild_id?: string;
+}
+
+/**
+ * 出たメッセージへのリンク。Webhook の投稿の返事にはサーバーの id が入っていない
+ * （2026-12-18 に実際の投稿で確かめた）。Webhook 自体を GET すると guild_id が返るので、それで補う
+ */
+async function messageUrl(webhookUrl: string, message: Message): Promise<string | null> {
   if (!message.id || !message.channel_id) return null;
-  return `https://discord.com/channels/${message.guild_id ?? "@me"}/${message.channel_id}/${message.id}`;
+  let guild = message.guild_id;
+  if (!guild) {
+    const res = await fetch(webhookUrl).catch(() => null);
+    if (res?.ok) guild = ((await res.json().catch(() => ({}))) as { guild_id?: string }).guild_id;
+  }
+  if (!guild) return null;
+  return `https://discord.com/channels/${guild}/${message.channel_id}/${message.id}`;
 }
 
 export const postClipToDiscord: Poster = async (ctx: PostContext): Promise<PostResult> => {
@@ -52,6 +67,7 @@ export const postClipToDiscord: Poster = async (ctx: PostContext): Promise<PostR
     // Webhook の URL はそれ自体が鍵なので、エラーに含めない
     throw new Error(`Discord への投稿に失敗: ${response.status} ${(await response.text()).slice(0, 200)}`);
   }
-  const message = (await response.json().catch(() => ({}))) as { id?: string; channel_id?: string; guild_id?: string };
-  return { done: true, url: messageUrl(message) };
+  const message = (await response.json().catch(() => ({}))) as Message;
+  // リンクが作れなくても投稿は済んでいる。やり直すと二重に出るので、失敗にはしない
+  return { done: true, url: await messageUrl(webhookUrl, message).catch(() => null) };
 };
