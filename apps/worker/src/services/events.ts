@@ -20,6 +20,7 @@ export const EVENT_TYPES = [
   "roughcut.done",
   "episode.audio_uploaded",
   "transcription.completed",
+  "review.ready",
   "episode.published",
   "clip.approved",
   "clip.post_failed",

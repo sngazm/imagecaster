@@ -75,6 +75,10 @@ interface ReviewCard {
 { success: boolean; received: number; cards: number; open: number }
 ```
 
+受け取ると出来事 `review.ready` を積みます。文字起こしのマシンは用語集と置換規則の提案を送ったあと、
+最後にカードを送るので、この時点で見直しの材料が揃っています。メインエージェントが参考リンクの候補・
+確認カード・置換の提案をまとめて Discord の #編集 の回スレッドに流します（`ops/handlers/review.md`）。
+
 ## GET /api/episodes/:id/review-cards
 
 **開いているカード**を、いまの本文と前後の行を添えて返します。開いているとは、まだ人が
