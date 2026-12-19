@@ -46,6 +46,12 @@ sidebar:
 | `SPOTIFY_CLIENT_ID` | Spotify Client ID（Spotify 連携用） |
 | `SPOTIFY_CLIENT_SECRET` | Spotify Client Secret（Spotify 連携用） |
 
+### KV
+
+| バインディング | 説明 |
+|---------------|------|
+| `SHOW_SECRETS` | あとから作った番組ごとの外部連携の鍵（Bluesky・Discord・Instagram）の置き場。`wrangler.toml` の `kv_namespaces` で繋ぐ。無ければ、あとから作った番組は外へ投稿しない（[番組 API](/api/shows/)） |
+
 ### 開発用
 
 | 変数名 | 説明 |

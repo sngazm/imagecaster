@@ -19,6 +19,7 @@ sidebar:
 | `POST` | `/api/shows` | 番組を作る |
 | `GET` | `/api/shows/:show` | 番組 1 つ |
 | `DELETE` | `/api/shows/:show?confirm={id}` | 番組を廃止する（置き場所ごと消す） |
+| `GET` / `PUT` | `/api/shows/:show/secrets` | 番組ごとの外部連携の鍵（登録してあるかの確認・登録） |
 | `*` | `/api/shows/:show/...` | その番組の API。`/api/...` と同じものが出る |
 | `*` | `/api/episodes/{番組ID}~{エピソードID}/...` | 番組をまたいだ名前でエピソードを指す（文字起こしマシン用） |
 | `GET` | `/api/transcription/queue?shows=1` | 文字起こし待ちを全番組ぶん |
@@ -38,15 +39,49 @@ POST /api/shows/lab/episodes/:id/upload-url
 
 エピソードの slug は番組ごとに別です。同じ slug を 2 つの番組が持てます。
 
-## あとから作った番組でやらないこと
+## 外への投稿と、あとから作った番組でやらないこと
 
-| こと | 理由 |
+| こと | あとから作った番組では |
 |------|------|
-| Bluesky・Discord・Instagram への投稿、Patreon の告知 | 鍵が Worker 全体で 1 組しかなく、もとからある番組のアカウントのものだから。付けたまま動かすと、そのアカウントに出てしまう |
-| 出来事を積む・メインエージェントを起こす | 収録から編集までの流れに乗せていないから |
+| Bluesky・Discord・Instagram への投稿 | 番組に鍵を登録したものだけ出す。登録が無ければ何も出さない |
+| Patreon の告知 | やらない（Webhook の入口が Worker 全体で 1 つ） |
+| 出来事を積む・メインエージェントを起こす | やらない（収録から編集までの流れに乗せていない） |
+
+Worker の secret（`BLUESKY_PASSWORD` など）は全体で 1 組しか持てず、どれももとからある番組の
+アカウントのものです。あとから作った番組には渡しません。番組ごとの鍵は KV（`SHOW_SECRETS`）に
+置きます。R2 は公開ドメインから読めるので、鍵は置けません。
 
 予約公開・フィードの生成・文字起こしの整形・公開サイトの作り直しは、どの番組でも動きます。
 Cron はもとからある番組を先に回し、続いて `shows.json` の番組を順に回します。
+
+### GET /api/shows/:show/secrets
+
+鍵が登録してあるかどうかを返します。鍵そのものは返しません。Bluesky のアカウント名だけは、
+どこに出るかが分かるように返します。
+
+```json
+{
+  "available": true,
+  "secrets": {
+    "BLUESKY_IDENTIFIER": { "set": true, "value": "lab.bsky.social" },
+    "BLUESKY_PASSWORD": { "set": true },
+    "DISCORD_WEBHOOK_URL": { "set": false },
+    "INSTAGRAM_ACCESS_TOKEN": { "set": false }
+  }
+}
+```
+
+### PUT /api/shows/:show/secrets
+
+```json
+{ "BLUESKY_IDENTIFIER": "lab.bsky.social", "BLUESKY_PASSWORD": "xxxx-xxxx-xxxx-xxxx" }
+```
+
+送った鍵だけが変わります。`null` か空文字を送ると外れます。上の 4 つ以外の鍵は `400`、
+KV が設定されていなければ `501` を返します。番組を廃止すると鍵も消えます。
+
+Instagram のトークンは 60 日で切れます。もとからある番組と違って自動では更新しないので、
+切れたら登録し直します。
 
 ## 文字起こし
 
@@ -101,7 +136,7 @@ https://cast.image.club/lab/episodes/{slug}
 画面は `/api/...` と書いたまま、行き先だけが `/api/shows/{番組ID}/...` に変わります
 （`apps/admin/src/lib/show.ts` の `apiPath`）。
 
-番組を作る・廃止するのは「設定 → 番組」です。廃止は番組 ID を打ち直してから実行します。
+番組を作る・廃止する・外部連携の鍵を登録するのは「設定 → 番組」です。廃止は番組 ID を打ち直してから実行します。
 あとから作った番組では、ナビの「編集」（削除候補・粗編集）を出しません。
 
 ---

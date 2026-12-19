@@ -34,6 +34,12 @@ bucket_name = "podcast-bucket"
 preview_bucket_name = "podcast-bucket-dev"  # wrangler dev 時に使用
 remote = true  # wrangler dev でもリモートR2に接続
 
+# あとから作った番組ごとの外部連携の鍵（Bluesky・Discord・Instagram）。
+# R2 は公開ドメインから読めるので鍵を置けない。Worker の secret は全体で 1 組しか持てない
+[[kv_namespaces]]
+binding = "SHOW_SECRETS"
+id = "a292b7ff4dec4b1bb09e73bb8fa2e469"
+
 [triggers]
 crons = ["*/5 * * * *"]
 

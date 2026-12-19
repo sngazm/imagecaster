@@ -22,7 +22,7 @@ import { reviewCards, pendingReviewCards } from "./routes/review-cards";
 import { editing } from "./routes/editing";
 import { events } from "./routes/events";
 import { shows } from "./routes/shows";
-import { envForShow, findShow, getShows, parseEpisodeRef } from "./services/shows";
+import { findShow, getShows, loadShowEnv, parseEpisodeRef } from "./services/shows";
 import { recordEvent } from "./services/events";
 import { getIndex, saveIndex, findEpisodeBySlug, saveEpisodeMeta, syncPublishedIndex } from "./services/r2";
 import { regenerateFeed } from "./services/feed";
@@ -284,7 +284,7 @@ routes.onError((err, c) => {
 api.route("/shows", shows);
 
 /** 番組用の env で、番組 1 つぶんの API（routes）を呼ぶ */
-function forwardToShow(c: Context<{ Bindings: Env }>, show: ShowEntry, pathname: string) {
+async function forwardToShow(c: Context<{ Bindings: Env }>, show: ShowEntry, pathname: string) {
   const url = new URL(c.req.url);
   url.pathname = pathname || "/";
 
@@ -294,7 +294,7 @@ function forwardToShow(c: Context<{ Bindings: Env }>, show: ShowEntry, pathname:
   } catch {
     ctx = undefined;
   }
-  return routes.fetch(new Request(url, c.req.raw), envForShow(c.env, show), ctx);
+  return routes.fetch(new Request(url, c.req.raw), await loadShowEnv(c.env, show), ctx);
 }
 
 // あとから作った番組の中身
@@ -546,7 +546,7 @@ export async function runAllShows(env: Env): Promise<void> {
     return;
   }
   for (const show of list.shows) {
-    await runScheduledTasks(envForShow(env, show));
+    await runScheduledTasks(await loadShowEnv(env, show));
   }
 }
 

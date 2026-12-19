@@ -177,12 +177,12 @@ export function scopeBucket(bucket: R2Bucket, prefix: string): R2Bucket {
  *
  * 置き場所と URL を番組のものにし、外へ投稿するための鍵は外す。
  *
- * 鍵は Worker 全体で 1 組しかなく、どれも Image Cast のアカウントのもの。付けたまま渡すと、
- * 実験の番組の公開や切り抜きが Image Cast の Bluesky・Discord・Instagram に出てしまう。
- * 番組ごとの鍵を持てるようになるまでは、あとから作った番組は外へ何も出さない。
+ * Worker の secret は全体で 1 組しかなく、どれも Image Cast のアカウントのもの。付けたまま
+ * 渡すと、実験の番組の公開や切り抜きが Image Cast の Bluesky・Discord・Instagram に出てしまう。
+ * 番組に鍵が登録してあれば（secrets）それを使い、無ければその番組は外へ何も出さない。
  * メインエージェント（収録から編集までの流れ）も Image Cast のものなので、起こさない。
  */
-export function envForShow(env: Env, show: ShowEntry): Env {
+export function envForShow(env: Env, show: ShowEntry, secrets: ShowSecrets = {}): Env {
   const prefix = showPrefix(show.id);
   return {
     ...env,
@@ -192,15 +192,100 @@ export function envForShow(env: Env, show: ShowEntry): Env {
     R2_PUBLIC_URL: `${env.R2_PUBLIC_URL}/${SHOWS_PREFIX}${show.id}`,
     WEBSITE_URL: `${env.WEBSITE_URL}/${show.id}`,
     PODCAST_TITLE: show.title,
-    BLUESKY_IDENTIFIER: undefined,
-    BLUESKY_PASSWORD: undefined,
-    DISCORD_WEBHOOK_URL: undefined,
+    // 番組に鍵が登録してあれば、その番組のものを使う。無ければ外す（Image Cast の鍵は渡さない）
+    BLUESKY_IDENTIFIER: secrets.BLUESKY_IDENTIFIER || undefined,
+    BLUESKY_PASSWORD: secrets.BLUESKY_PASSWORD || undefined,
+    DISCORD_WEBHOOK_URL: secrets.DISCORD_WEBHOOK_URL || undefined,
+    INSTAGRAM_ACCESS_TOKEN: secrets.INSTAGRAM_ACCESS_TOKEN || undefined,
+    // Patreon の Webhook は Worker 全体で 1 つの入口。番組ごとには受けない
     PATREON_WEBHOOK_SECRET: undefined,
-    INSTAGRAM_ACCESS_TOKEN: undefined,
+    // Instagram のトークンを更新して覚えておく置き場。番組のぶんは無い（切れたら登録し直す）
     CLIP_SECRETS: undefined,
+    SHOW_SECRETS: undefined,
     AGENT_FIRE_URL: undefined,
     AGENT_FIRE_TOKEN: undefined,
   };
+}
+
+/** 鍵を読んで、番組用の env を作る。Cron や API が番組を扱うときはこれを通す */
+export async function loadShowEnv(env: Env, show: ShowEntry): Promise<Env> {
+  return envForShow(env, show, await getShowSecrets(env, show.id));
+}
+
+// ---------------------------------------------------------------------------
+// 番組ごとの外部連携の鍵
+// ---------------------------------------------------------------------------
+
+/** 番組ごとに登録できる鍵 */
+export const SHOW_SECRET_KEYS = [
+  "BLUESKY_IDENTIFIER",
+  "BLUESKY_PASSWORD",
+  "DISCORD_WEBHOOK_URL",
+  "INSTAGRAM_ACCESS_TOKEN",
+] as const;
+
+export type ShowSecretKey = (typeof SHOW_SECRET_KEYS)[number];
+export type ShowSecrets = Partial<Record<ShowSecretKey, string>>;
+
+/** 値を見せてよいもの（アカウントの名前で、鍵ではない） */
+const VISIBLE_KEYS: ReadonlySet<ShowSecretKey> = new Set(["BLUESKY_IDENTIFIER"]);
+
+const secretsKey = (id: string) => `shows/${id}`;
+
+/**
+ * 番組の鍵を読む。置き場（KV）が無い・読めないときは空。
+ *
+ * 読めないせいで公開や API まで止めない。鍵が無ければ、その番組が外へ出さないだけで済む。
+ */
+export async function getShowSecrets(env: Env, id: string): Promise<ShowSecrets> {
+  if (!env.SHOW_SECRETS) return {};
+  try {
+    const stored = await env.SHOW_SECRETS.get<ShowSecrets>(secretsKey(id), "json");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch (err) {
+    console.error(`[shows] ${id} の鍵を読めなかった:`, err);
+    return {};
+  }
+}
+
+/**
+ * 鍵を足す・差し替える・外す。値が null か空文字なら外す。触れなかった鍵はそのまま
+ */
+export async function updateShowSecrets(
+  env: Env,
+  id: string,
+  changes: Partial<Record<ShowSecretKey, string | null>>
+): Promise<ShowSecrets> {
+  if (!env.SHOW_SECRETS) {
+    throw new Error("鍵の置き場（SHOW_SECRETS）がありません");
+  }
+  const next: ShowSecrets = { ...(await getShowSecrets(env, id)) };
+  for (const key of SHOW_SECRET_KEYS) {
+    if (!(key in changes)) continue;
+    const value = changes[key];
+    if (typeof value === "string" && value.trim()) next[key] = value.trim();
+    else delete next[key];
+  }
+  if (Object.keys(next).length === 0) {
+    await env.SHOW_SECRETS.delete(secretsKey(id));
+  } else {
+    await env.SHOW_SECRETS.put(secretsKey(id), JSON.stringify(next));
+  }
+  return next;
+}
+
+/** 画面に返す形。鍵そのものは返さない（登録してあるかどうかだけ） */
+export function describeShowSecrets(
+  secrets: ShowSecrets
+): Record<ShowSecretKey, { set: boolean; value?: string }> {
+  const out = {} as Record<ShowSecretKey, { set: boolean; value?: string }>;
+  for (const key of SHOW_SECRET_KEYS) {
+    const value = secrets[key];
+    out[key] = value
+      ? { set: true, ...(VISIBLE_KEYS.has(key) ? { value } : {}) }
+      : { set: false };
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -271,6 +356,11 @@ export async function deleteShow(env: Env, id: string): Promise<{ deletedCount: 
 
   index.shows = index.shows.filter((s) => s.id !== id);
   await saveShows(env, index);
+
+  // 鍵も消す。同じ ID で作り直した番組が、前の番組のアカウントに投稿しないように
+  if (env.SHOW_SECRETS) {
+    await env.SHOW_SECRETS.delete(secretsKey(id));
+  }
 
   const prefix = showPrefix(id);
   let deletedCount = 0;

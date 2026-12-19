@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { SELF, env } from "cloudflare:test";
 import { runAllShows } from "../index";
-import { envForShow, scopeBucket, validateShowId } from "../services/shows";
+import { envForShow, loadShowEnv, scopeBucket, validateShowId } from "../services/shows";
+import { queueDiscordAnnouncement } from "../services/discord";
 import type { Env, EpisodeMeta, PodcastIndex } from "../types";
 
 const json = (body: unknown, method = "POST") => ({
@@ -402,5 +403,152 @@ describe("文字起こしの待ち行列を番組をまたいで出す", () => {
 
     expect((await SELF.fetch("http://localhost/api/episodes/nope~lab-1")).status).toBe(404);
     expect((await SELF.fetch("http://localhost/api/episodes/lab~nope")).status).toBe(404);
+  });
+});
+
+describe("番組ごとの外部連携の鍵", () => {
+  type Secrets = {
+    available: boolean;
+    warning?: string;
+    secrets: Record<string, { set: boolean; value?: string }>;
+  };
+
+  it("登録すると、登録してあることだけが返る（鍵そのものは返さない）", async () => {
+    await createShow("lab");
+
+    const before = (await (await SELF.fetch("http://localhost/api/shows/lab/secrets")).json()) as Secrets;
+    expect(before.available).toBe(true);
+    expect(Object.values(before.secrets).every((s) => !s.set)).toBe(true);
+
+    const res = await SELF.fetch(
+      "http://localhost/api/shows/lab/secrets",
+      json(
+        {
+          BLUESKY_IDENTIFIER: "lab.bsky.social",
+          BLUESKY_PASSWORD: "app-pass-word",
+          DISCORD_WEBHOOK_URL: "https://discord.test/api/webhooks/9/lab-token",
+        },
+        "PUT"
+      )
+    );
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).not.toContain("app-pass-word");
+    expect(text).not.toContain("lab-token");
+
+    const after = (await (await SELF.fetch("http://localhost/api/shows/lab/secrets")).json()) as Secrets;
+    // アカウントの名前は、どこに出るかが分かるように見せる
+    expect(after.secrets.BLUESKY_IDENTIFIER).toEqual({ set: true, value: "lab.bsky.social" });
+    expect(after.secrets.BLUESKY_PASSWORD).toEqual({ set: true });
+    expect(after.secrets.DISCORD_WEBHOOK_URL).toEqual({ set: true });
+    expect(after.secrets.INSTAGRAM_ACCESS_TOKEN).toEqual({ set: false });
+  });
+
+  it("送った鍵だけが変わり、null で外れる。知らない鍵は断る", async () => {
+    await createShow("lab");
+    await SELF.fetch(
+      "http://localhost/api/shows/lab/secrets",
+      json({ BLUESKY_IDENTIFIER: "lab.bsky.social", BLUESKY_PASSWORD: "pw" }, "PUT")
+    );
+
+    const removed = (await (
+      await SELF.fetch("http://localhost/api/shows/lab/secrets", json({ BLUESKY_PASSWORD: null }, "PUT"))
+    ).json()) as Secrets;
+    expect(removed.secrets.BLUESKY_IDENTIFIER.set).toBe(true);
+    expect(removed.secrets.BLUESKY_PASSWORD.set).toBe(false);
+    // 片方だけでは投稿できないので知らせる
+    expect(removed.warning).toBeTruthy();
+
+    expect(
+      (await SELF.fetch("http://localhost/api/shows/lab/secrets", json({ R2_SECRET_ACCESS_KEY: "x" }, "PUT"))).status
+    ).toBe(400);
+    expect(
+      (await SELF.fetch("http://localhost/api/shows/lab/secrets", json({ BLUESKY_PASSWORD: 5 }, "PUT"))).status
+    ).toBe(400);
+    expect((await SELF.fetch("http://localhost/api/shows/nope/secrets")).status).toBe(404);
+  });
+
+  it("番組用の env には、その番組の鍵だけが入る", async () => {
+    await createShow("lab");
+    await createShow("lab2");
+    await SELF.fetch(
+      "http://localhost/api/shows/lab/secrets",
+      json({ DISCORD_WEBHOOK_URL: "https://discord.test/api/webhooks/9/lab" }, "PUT")
+    );
+    const base = { ...env, DISCORD_WEBHOOK_URL: "https://discord.test/image-cast", BLUESKY_PASSWORD: "ic" } as Env;
+    const show = (id: string) => ({ id, title: id, createdAt: "x" });
+
+    const lab = await loadShowEnv(base, show("lab"));
+    expect(lab.DISCORD_WEBHOOK_URL).toBe("https://discord.test/api/webhooks/9/lab");
+    expect(lab.BLUESKY_PASSWORD).toBeUndefined();
+    // 鍵の置き場そのものは、番組の処理には渡さない
+    expect(lab.SHOW_SECRETS).toBeUndefined();
+
+    const lab2 = await loadShowEnv(base, show("lab2"));
+    expect(lab2.DISCORD_WEBHOOK_URL).toBeUndefined();
+  });
+
+  it("廃止すると鍵も消える。同じ ID で作り直しても残っていない", async () => {
+    await createShow("lab");
+    await SELF.fetch(
+      "http://localhost/api/shows/lab/secrets",
+      json({ DISCORD_WEBHOOK_URL: "https://discord.test/api/webhooks/9/lab" }, "PUT")
+    );
+    await SELF.fetch("http://localhost/api/shows/lab?confirm=lab", { method: "DELETE" });
+    await createShow("lab");
+
+    const again = (await (await SELF.fetch("http://localhost/api/shows/lab/secrets")).json()) as Secrets;
+    expect(again.secrets.DISCORD_WEBHOOK_URL.set).toBe(false);
+  });
+
+  it("番組の公開は、その番組の Discord に、その番組の URL で告知する", async () => {
+    await createShow("lab");
+    await SELF.fetch(
+      "http://localhost/api/shows/lab/secrets",
+      json({ DISCORD_WEBHOOK_URL: "https://discord.test/api/webhooks/9/lab" }, "PUT")
+    );
+    const base = {
+      ...env,
+      WEBSITE_URL: "https://cast.example",
+      DISCORD_WEBHOOK_URL: "https://discord.test/image-cast",
+    } as Env;
+    const showEnv = await loadShowEnv(base, { id: "lab", title: "ラボ", createdAt: "x" });
+
+    await showEnv.R2_BUCKET.put(
+      "episodes/lab-1-abc/meta.json",
+      JSON.stringify({
+        id: "lab-1",
+        slug: "lab-1",
+        storageKey: "lab-1-abc",
+        title: "ラボ 1",
+        publishStatus: "published",
+        transcribeStatus: "skipped",
+        publishedAt: new Date().toISOString(),
+      })
+    );
+    await queueDiscordAnnouncement(showEnv, "lab-1");
+
+    const calls: Array<{ url: string; body?: string }> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      calls.push({ url, body: typeof init?.body === "string" ? init.body : undefined });
+      if (url.startsWith("https://discord.test/")) return new Response(null, { status: 204 });
+      // 公開サイトのエピソードページ（出ている）
+      return new Response(`<html><head><link rel="canonical" href="${url}"></head><body>ラボ 1 lab-1</body></html>`);
+    });
+    try {
+      await runAllShows(base);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const pages = calls.filter((c) => c.url.startsWith("https://cast.example/"));
+    expect(pages.every((c) => c.url.startsWith("https://cast.example/lab/episodes/lab-1"))).toBe(true);
+    const posts = calls.filter((c) => c.url.startsWith("https://discord.test/"));
+    // ページが出たと見なされなかったら告知は無い。出たなら、行き先は番組の Webhook だけ
+    expect(posts.every((c) => c.url === "https://discord.test/api/webhooks/9/lab")).toBe(true);
+    expect(posts.some((c) => c.url === "https://discord.test/image-cast")).toBe(false);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body).toContain("https://cast.example/lab/episodes/lab-1");
   });
 });
