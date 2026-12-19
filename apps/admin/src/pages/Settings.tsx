@@ -1,3 +1,4 @@
+import { ShowsPanel } from "../components/ShowsPanel";
 import { useState, useEffect, useRef } from "react";
 import JSZip from "jszip";
 import { api, uploadToR2 } from "../lib/api";
@@ -35,7 +36,7 @@ const LANGUAGES = [
 ];
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<"general" | "transcript" | "templates" | "import" | "backup" | "environment" | "danger">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "shows" | "transcript" | "templates" | "import" | "backup" | "environment" | "danger">("general");
   const [settings, setSettings] = useState<PodcastSettings | null>(null);
   const [templates, setTemplates] = useState<DescriptionTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -593,6 +594,16 @@ export default function Settings() {
           基本設定
         </button>
         <button
+          onClick={() => setActiveTab("shows")}
+          className={`px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
+            activeTab === "shows"
+              ? "text-[var(--color-accent)] border-b-2 border-[var(--color-accent)]"
+              : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+          }`}
+        >
+          番組
+        </button>
+        <button
           onClick={() => setActiveTab("transcript")}
           className={`px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
             activeTab === "transcript"
@@ -656,6 +667,9 @@ export default function Settings() {
           危険な操作
         </button>
       </div>
+
+      {/* 番組の一覧・作る・廃止する */}
+      {activeTab === "shows" && <ShowsPanel />}
 
       {/* General Settings */}
       {activeTab === "general" && settings && (

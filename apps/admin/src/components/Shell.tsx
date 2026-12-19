@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { BuildStatus } from "./BuildStatus";
 import { useTheme, type ThemeMode } from "../hooks/useTheme";
-import { api } from "../lib/api";
+import { api, type ShowsResponse } from "../lib/api";
+import { getCurrentShow, switchShow } from "../lib/show";
 import { getWebsiteUrl, getEnvironment } from "../lib/env";
 
 const THEME_LABEL: Record<ThemeMode, string> = {
@@ -24,7 +25,24 @@ function useShellData() {
     count: 0,
     firstEpisodeId: null,
   });
+  const [shows, setShows] = useState<ShowsResponse | null>(null);
   const location = useLocation();
+
+  // 番組の一覧。選んでいた番組が廃止されていたら、もとの番組に戻る
+  useEffect(() => {
+    api
+      .getShows()
+      .then((data) => {
+        const current = getCurrentShow();
+        if (current && !data.shows.some((s) => s.id === current)) {
+          switchShow("");
+          return;
+        }
+        setShows(data);
+      })
+      // 枠の表示を、これの失敗で止めない
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (getEnvironment() === "local") {
@@ -60,7 +78,7 @@ function useShellData() {
       .catch(() => undefined);
   }, [location.pathname]);
 
-  return { title, websiteUrl, review };
+  return { title, websiteUrl, review, shows };
 }
 
 function useActiveSection(): "episodes" | "review" | "editing" | "settings" {
@@ -75,7 +93,10 @@ function useActiveSection(): "episodes" | "review" | "editing" | "settings" {
  * 画面の枠。PC は上のナビ、スマホは下のタブ
  */
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { title, websiteUrl, review } = useShellData();
+  const { title, websiteUrl, review, shows } = useShellData();
+  const currentShow = getCurrentShow();
+  // 編集（削除候補・粗編集）は、もとからある番組の流れ。あとから作った番組には出さない
+  const showEditing = !currentShow;
   const { mode, cycleTheme } = useTheme();
   const active = useActiveSection();
 
@@ -98,6 +119,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="text-xs text-[var(--color-text-muted)] whitespace-nowrap">管理画面</span>
             </Link>
 
+            {/* 番組が 2 つ以上あるときだけ、切り替えを出す */}
+            {shows && shows.shows.length > 0 && (
+              <select
+                aria-label="番組を切り替える"
+                value={currentShow}
+                onChange={(e) => switchShow(e.target.value)}
+                className="input w-auto! max-w-[40vw] py-1! text-[13px]"
+              >
+                <option value="">{shows.default.title.split(/\s+[-–—|｜]\s+/)[0]}</option>
+                {shows.shows.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <nav className="hidden md:flex items-center gap-6">
               <NavLink to="/" className={`topnav-link ${active === "episodes" ? "active" : ""}`}>
                 <span>エピソード</span>
@@ -106,9 +144,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <span>確認</span>
                 {review.count > 0 && <span className="nav-count">{review.count}</span>}
               </NavLink>
-              <NavLink to="/editing" className={`topnav-link ${active === "editing" ? "active" : ""}`}>
-                <span>編集</span>
-              </NavLink>
+              {showEditing && (
+                <NavLink to="/editing" className={`topnav-link ${active === "editing" ? "active" : ""}`}>
+                  <span>編集</span>
+                </NavLink>
+              )}
               <NavLink to="/settings" className={`topnav-link ${active === "settings" ? "active" : ""}`}>
                 <span>設定</span>
               </NavLink>
@@ -165,9 +205,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             確認{review.count > 0 && <span className="nav-count ml-1">{review.count}</span>}
           </span>
         </NavLink>
-        <NavLink to="/editing" className={`bottom-tab ${active === "editing" ? "active" : ""}`}>
-          編集
-        </NavLink>
+        {showEditing && (
+          <NavLink to="/editing" className={`bottom-tab ${active === "editing" ? "active" : ""}`}>
+            編集
+          </NavLink>
+        )}
         <NavLink to="/settings" className={`bottom-tab ${active === "settings" ? "active" : ""}`}>
           設定
         </NavLink>

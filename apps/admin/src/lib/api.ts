@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from "./env";
+import { apiPath } from "./show";
 
 const API_BASE = getApiBaseUrl();
 
@@ -6,7 +7,7 @@ async function request<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${apiPath(path)}`, {
     ...options,
     credentials: "include",
     headers: {
@@ -472,10 +473,39 @@ export interface EditingEpisode {
   build?: EditingBuild;
 }
 
+/** 番組。もとからある番組（default）と、あとから作った番組（shows） */
+export interface ShowInfo {
+  id: string;
+  title: string;
+  createdAt: string;
+  websiteUrl: string;
+  feedUrl: string;
+  apiBase: string;
+}
+
+export interface ShowsResponse {
+  default: { title: string; websiteUrl: string; feedUrl: string; apiBase: string };
+  shows: ShowInfo[];
+}
+
 export const editingAudioUrl = (ep: number, name: string) =>
-  `${API_BASE}/api/editing/${ep}/audio/${encodeURIComponent(name)}`;
+  `${API_BASE}${apiPath(`/api/editing/${ep}/audio/${encodeURIComponent(name)}`)}`;
 
 export const api = {
+  /** 番組の一覧 */
+  getShows: () => request<ShowsResponse>("/api/shows"),
+
+  /** 番組を作る。id は公開サイトのパスになり、あとから変えられない */
+  createShow: (id: string, title: string) =>
+    request<ShowInfo>("/api/shows", { method: "POST", body: JSON.stringify({ id, title }) }),
+
+  /** 番組を廃止する。音声もフィードも消える */
+  deleteShow: (id: string) =>
+    request<{ success: boolean; deletedCount: number }>(
+      `/api/shows/${id}?confirm=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    ),
+
   // Episodes
   getEpisodes: () =>
     request<EpisodesListResponse>("/api/episodes"),
@@ -895,7 +925,7 @@ export const api = {
 
   /** 下書き。下書きの仕組みより前に作られた切り抜きには無い（null） */
   getClipDraft: async (episodeId: string, clipId: string): Promise<ClipDraft | null> => {
-    const res = await fetch(`${API_BASE}/api/episodes/${episodeId}/clips/${clipId}/draft`, {
+    const res = await fetch(`${API_BASE}${apiPath(`/api/episodes/${episodeId}/clips/${clipId}/draft`)}`, {
       credentials: "include",
     });
     if (res.status === 404) return null;
