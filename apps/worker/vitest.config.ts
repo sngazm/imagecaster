@@ -9,6 +9,8 @@ export default defineWorkersConfig({
           bindings: {
             // テスト用の環境変数
             IS_DEV: "true",
+            // サブドメインで出す設定は、確かめるテストだけが自分で入れる
+            SHOW_DOMAIN: "",
             // Presigned URL の生成を実際に走らせるためのダミー資格情報。
             // 署名を作るだけで R2 への通信は発生しない。
             R2_ACCOUNT_ID: "test-account",

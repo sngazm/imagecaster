@@ -48,6 +48,11 @@ export interface Env {
   // Presigned URL は R2 を直に指すので、作るときに自分で頭を付ける
   SHOW_ID?: string;
   R2_KEY_PREFIX?: string;
+  // あとから作った番組をサブドメインで出すときの親ドメイン（例: image.club）。
+  // 無ければ {WEBSITE_URL}/{番組ID}/ に出す
+  SHOW_DOMAIN?: string;
+  // サブドメインの route の行き先にする Worker の名前（既定は imagecaster-api）
+  WORKER_NAME?: string;
 }
 
 /**
@@ -57,6 +62,9 @@ export interface ShowEntry {
   id: string; // 公開サイトのパスと R2 の置き場所（shows/{id}/）になる
   title: string;
   createdAt: string;
+  // サブドメインで出す番組のホスト（例: lab.image.club）。無ければ {WEBSITE_URL}/{id}/ に出る。
+  // 公開サイトのビルド（apps/web/scripts/build.mjs）もこれを見て出し方を変える
+  host?: string;
 }
 
 /** shows.json */

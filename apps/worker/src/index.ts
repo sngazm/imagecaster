@@ -30,6 +30,7 @@ import { queueBlueskyPost, handleBlueskyPosts } from "./services/bluesky";
 import { queueDiscordAnnouncement, handleDiscordAnnouncements } from "./services/discord";
 import { handlePatreonWebhook } from "./services/patreon";
 import { triggerWebRebuild } from "./services/deploy";
+import { handleShowHost } from "./services/showDomains";
 import { refineAndSave } from "./services/transcript-refine";
 
 // 切り抜きの投稿先のうち、Worker から出すもの
@@ -552,7 +553,12 @@ export async function runAllShows(env: Env): Promise<void> {
 
 // Worker エクスポート
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // あとから作った番組のサブドメインに来たものは、その番組のページへ渡す
+    const showPage = await handleShowHost(request, env);
+    if (showPage) return showPage;
+    return app.fetch(request, env, ctx);
+  },
 
   async scheduled(
     _event: ScheduledEvent,

@@ -10,10 +10,18 @@ import {
   getShowSecrets,
   getShows,
   updateShowSecrets,
+  validateShowId,
   type ShowSecretKey,
 } from "../services/shows";
 import { getIndex } from "../services/r2";
 import { triggerWebRebuild } from "../services/deploy";
+import {
+  hostForNewShow,
+  isHostInUse,
+  registerShowRoute,
+  removeShowRoute,
+  validateShowHost,
+} from "../services/showDomains";
 
 /**
  * 番組の一覧・作る・廃止する
@@ -52,10 +60,31 @@ shows.post("/", async (c) => {
   const body = await c.req.json<{ id?: unknown; title?: unknown }>().catch(() => null);
   if (!body) return c.json({ error: "Invalid JSON" }, 400);
 
-  const result = await createShow(c.env, { id: body.id, title: body.title });
+  // サブドメインで出す設定なら、そのホストが空いているのを確かめてから作る
+  let host: string | null = null;
+  if (!validateShowId(body.id) && typeof body.id === "string") {
+    const reserved = validateShowHost(c.env, body.id);
+    if (reserved) return c.json({ error: reserved }, 400);
+    host = hostForNewShow(c.env, body.id);
+    if (host && !(await findShow(c.env, body.id)) && (await isHostInUse(host))) {
+      return c.json({ error: `${host} はすでに使われているので、番組には使えません` }, 409);
+    }
+  }
+
+  const result = await createShow(c.env, { id: body.id, title: body.title, host });
   if (!result.ok) return c.json({ error: result.error }, result.status);
 
-  return c.json(describe(c.env, result.show), 201);
+  // 番組のホストをこの Worker に向ける。失敗しても番組は作る（あとで向け直せる）
+  let warning: string | undefined;
+  if (result.show.host) {
+    const route = await registerShowRoute(c.env, result.show.host);
+    if (!route.ok) {
+      console.error(`[shows] ${result.show.host} の route を足せなかった: ${route.error}`);
+      warning = `${result.show.host} をまだ開けません（行き先の登録に失敗: ${route.error}）`;
+    }
+  }
+
+  return c.json({ ...describe(c.env, result.show), ...(warning ? { warning } : {}) }, 201);
 });
 
 /** GET /api/shows/:show */
@@ -79,10 +108,24 @@ shows.delete("/:show", async (c) => {
   const result = await deleteShow(c.env, id);
   if (!result) return c.json({ error: "Show not found" }, 404);
 
+  // サブドメインの行き先を外す。外せなくても、番組が無ければ Worker は素通しする
+  let warning: string | undefined;
+  if (result.show.host) {
+    const route = await removeShowRoute(c.env, result.show.host);
+    if (!route.ok) {
+      console.error(`[shows] ${result.show.host} の route を消せなかった: ${route.error}`);
+      warning = `${result.show.host} の行き先の登録が残っています（${route.error}）`;
+    }
+  }
+
   // 公開サイトからページとフィードを外す
   await triggerWebRebuild(c.env);
 
-  return c.json({ success: true, deletedCount: result.deletedCount });
+  return c.json({
+    success: true,
+    deletedCount: result.deletedCount,
+    ...(warning ? { warning } : {}),
+  });
 });
 
 /**

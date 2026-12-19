@@ -8,7 +8,8 @@ const ID_PATTERN = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$/;
 /**
  * 番組の一覧・作る・廃止する
  *
- * 作った番組は、同じドメインの /{番組ID}/ に出る。廃止は置き場所ごと消すので、
+ * 作った番組は {番組ID}.image.club に出る（Worker に SHOW_DOMAIN が無ければ、同じドメインの
+ * /{番組ID}/）。廃止は置き場所ごと消すので、
  * 番組 ID を打ち直してもらってから消す。
  */
 export function ShowsPanel() {
@@ -41,6 +42,12 @@ export function ShowsPanel() {
     setError(null);
     try {
       const show = await api.createShow(id.trim(), title.trim());
+      if (show.warning) {
+        // 番組はできたが、サブドメインがまだ開けない。移らずに知らせる
+        setError(`番組は作りました。${show.warning}`);
+        setCreating(false);
+        return;
+      }
       // 作ったら、そのままその番組に移る
       switchShow(show.id);
     } catch (err) {
@@ -110,7 +117,7 @@ export function ShowsPanel() {
                   <div className="mb-3 border border-[var(--color-error)]/50 bg-[var(--color-error-muted)] rounded-lg p-4 space-y-3">
                     <p className="text-sm text-[var(--color-text-secondary)]">
                       「{show.title}」のエピソード・音声・文字起こし・設定・RSS フィードを全部消します。公開サイトの{" "}
-                      <code>/{show.id}/</code> も次のビルドで消えます。
+                      <code>{show.websiteUrl.replace(/^https?:\/\//, "")}</code> も消えます。
                       <span className="text-[var(--color-error)] font-medium"> 取り消せません。</span>
                     </p>
                     <div>
@@ -154,7 +161,7 @@ export function ShowsPanel() {
             spellCheck={false}
           />
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            公開サイトの URL（/{id.trim() || "番組ID"}/）になります。英小文字で始まる 2〜32 文字（英小文字・数字・ハイフン）。あとから変えられません。
+            公開サイトの URL（{id.trim() || "番組ID"}.image.club）になります。英小文字で始まる 2〜32 文字（英小文字・数字・ハイフン）。あとから変えられません。
           </p>
         </div>
         <div>
