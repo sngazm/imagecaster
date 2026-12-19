@@ -11,6 +11,11 @@ workers_dev = true
 
 keep_vars = true
 
+# あとから作った番組を {番組ID}.image.club で出す（services/showDomains.ts）。
+# 番組を作ると、そのホストだけをこの Worker に向ける route が API で足される
+[vars]
+SHOW_DOMAIN = "image.club"
+
 # 環境変数
 # Cloudflare Dashboard (Workers & Pages > Settings > Variables) で設定するか、
 # ローカル開発では .dev.vars.example を .dev.vars にコピーして使用

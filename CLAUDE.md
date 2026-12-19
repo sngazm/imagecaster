@@ -85,6 +85,7 @@ pnpm test
   - `editing.test.ts` - 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range）
   - `events.test.ts` - 出来事（積む・取りかかる・閉じる、エージェントを起こす）
   - `shows.test.ts` - 番組（作る・廃止する、番組ごとに置き場所が分かれる、Cron が全番組を回す）
+  - `show-domains.test.ts` - 番組をサブドメインで出す（route を足す・消す、来た要求を番組のページへ渡す）
 
 ### 新機能追加時
 
@@ -241,7 +242,7 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | Method | Path | 説明 |
 |--------|------|------|
 | GET | /api/shows | もとからある番組と、あとから作った番組の一覧 |
-| POST | /api/shows | 番組を作る（id は公開サイトのパスになる） |
+| POST | /api/shows | 番組を作る（id は公開サイトのサブドメイン `{id}.image.club` になる） |
 | GET | /api/shows/:show | 番組 1 つ |
 | DELETE | /api/shows/:show?confirm={id} | 番組を廃止する（置き場所ごと消す） |
 | GET/PUT | /api/shows/:show/secrets | 番組ごとの外部連携の鍵（KV の SHOW_SECRETS。値は返さない） |
@@ -254,7 +255,9 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 （鍵の頭に `shows/{id}/` を付けるバケットと番組の URL）を受け取る。**R2 の鍵や URL を足すときは
 `env.R2_BUCKET` / `env.R2_PUBLIC_URL` / `env.WEBSITE_URL` を通すこと**（Presigned URL を自分で組む
 ときは `env.R2_KEY_PREFIX` を付ける）。あとから作った番組には Worker の secret を渡さない。外への投稿（Bluesky・Discord・
-Instagram）は番組ごとに登録した鍵があるものだけ出し、Patreon と出来事は止めている。詳細は `apps/docs/.../api/shows.md`
+Instagram）は番組ごとに登録した鍵があるものだけ出し、Patreon と出来事は止めている。公開サイトは
+`{id}.image.club`。番組を作ると、そのホストだけを Worker に向ける route を API で足し、Worker が
+Pages の `/_shows/{id}/` へ渡す（`services/showDomains.ts`、`SHOW_DOMAIN`）。詳細は `apps/docs/.../api/shows.md`
 
 ### Settings
 | Method | Path | 説明 |
@@ -367,6 +370,7 @@ podcast-bucket/
 - `PATREON_WEBHOOK_SECRET` - Patreon の Webhook の secret（署名の検証）
 - `INSTAGRAM_ACCESS_TOKEN` - Instagram の長期トークン（切り抜きのリール投稿。60 日で切れる）
 - `CLOUDFLARE_API_TOKEN` - CF API トークン
+- `SHOW_DOMAIN` - あとから作った番組をサブドメインで出すときの親ドメイン（wrangler.toml の `[vars]`）
 - `AGENT_FIRE_URL` / `AGENT_FIRE_TOKEN` - メインエージェント（定期実行）を起こす入口と専用トークン（無ければ見回りだけ）
 
 ### Admin

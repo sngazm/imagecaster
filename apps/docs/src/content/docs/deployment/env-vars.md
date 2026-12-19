@@ -33,7 +33,8 @@ sidebar:
 | 変数名 | 説明 |
 |--------|------|
 | `WEB_DEPLOY_HOOK_URL` | Pages デプロイフック URL（公開時の自動リビルド） |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（ビルド状況表示用） |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（ビルド状況表示用。あとから作った番組のサブドメインの route を足す・消すのにも使うので、ゾーンの Workers Routes の編集権限が要る） |
+| `SHOW_DOMAIN` | あとから作った番組をサブドメインで出すときの親ドメイン（`image.club`）。`wrangler.toml` の `[vars]` にある。無ければ `{WEBSITE_URL}/{番組ID}/` に出す（[番組 API](/api/shows/)） |
 | `PAGES_PROJECT_NAME` | Pages プロジェクト名（ビルド状況表示用） |
 | `BLUESKY_IDENTIFIER` | Bluesky ハンドル（Bluesky 連携用） |
 | `BLUESKY_PASSWORD` | Bluesky アプリパスワード（Bluesky 連携用） |

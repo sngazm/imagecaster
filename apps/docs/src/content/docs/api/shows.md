@@ -94,7 +94,7 @@ Instagram のトークンは 60 日で切れます。もとからある番組と
     { "id": "ep-296", "…": "…" },
     {
       "id": "lab~lab-1",
-      "show": { "id": "lab", "title": "ラボ", "websiteUrl": "https://cast.image.club/lab" },
+      "show": { "id": "lab", "title": "ラボ", "websiteUrl": "https://lab.image.club" },
       "…": "…"
     }
   ]
@@ -110,20 +110,49 @@ Instagram のトークンは 60 日で切れます。もとからある番組と
 
 ## 公開サイト
 
-あとから作った番組は、同じドメインの `/{番組ID}/` の下に出ます。
+あとから作った番組は、番組ごとのサブドメインに出ます（Worker の `SHOW_DOMAIN` が `image.club` のとき）。
 
 ```
 https://cast.image.club/                 もとからある番組
 https://cast.image.club/feed.xml
-https://cast.image.club/lab/             番組 lab
-https://cast.image.club/lab/feed.xml
-https://cast.image.club/lab/episodes/{slug}
+https://lab.image.club/                  番組 lab
+https://lab.image.club/feed.xml
+https://lab.image.club/episodes/{slug}
 ```
 
+### サブドメインが開く仕組み
+
+公開サイトは Cloudflare Pages にあり、Pages にはワイルドカードのドメインを付けられません。
+代わりに、番組ごとに次のことをします（`services/showDomains.ts`）。
+
+1. 番組を作るとき、Worker が Cloudflare の API で `lab.image.club/*` をこの Worker に向ける
+   route を足す。`shows.json` のその番組に `host: "lab.image.club"` を書く
+2. 公開サイトのビルドが、`host` のある番組をそのホストの根に出る形（リンクに頭を付けない）で
+   ビルドし、`dist/_shows/lab/` に置く
+3. `lab.image.club` に来た要求を、Worker が `https://cast.image.club/_shows/lab/...` へ渡す。
+   読む要求（GET・HEAD）だけを通す
+4. 廃止すると route を消す。route が消えたホストは、番組を作る前と同じ応答に戻る
+
+`*.image.club` を丸ごと Worker に通すことはしません。同じドメインのほかのサイトや音声の配信
+（`cast-bucket.image.club`）まで Worker を経由することになり、Worker の不具合が全部に響くためです。
+DNS と証明書は足しません。`image.club` にはワイルドカードの DNS があり、1 段目のサブドメインは
+証明書が効いています。
+
+- `cast`・`caster`・`cast-bucket`・`www`・`mail` など、すでに使っている名前は番組 ID に使えません
+- それ以外でも、作る前にそのホストを開いてみて、すでに何かが動いていれば `409` で断ります
+  （空いているホストは元のサーバーの「無効なURLです」のページを返す）。確かめられなかったときも断ります
+- route を足すには、Worker の `CLOUDFLARE_API_TOKEN` にゾーンの Workers Routes の編集権限が要ります。
+  足せなかったときも番組は作り、応答の `warning` に理由を入れます
+- 番組のホストで無いページを開くと、その番組の 404 ページが出ます（ビルドが `404.html` を置く）
+- `SHOW_DOMAIN` が無ければ、番組は `{WEBSITE_URL}/{番組ID}/` に出ます（`dist/{番組ID}/`、リンクの頭は
+  `/{番組ID}`）。`host` の無い番組も同じです
+
+### ビルド
+
 公開サイトのビルド（`apps/web/scripts/build.mjs`）は、もとからある番組を今までどおり根に
-出したあと、R2 の `shows.json` にある番組を 1 つずつ、`SHOW_ID` を入れてビルドし直して
-`dist/{番組ID}/` に置きます。ページの作りは 1 つで、番組ごとにデータの読み先
-（`shows/{番組ID}/`）とリンクの頭（`/{番組ID}`）だけが変わります。検索の索引も番組ごとです。
+出したあと、R2 の `shows.json` にある番組を 1 つずつ、`SHOW_ID`（と `SHOW_HOST`・`SITE_URL`）を
+入れてビルドし直します。ページの作りは 1 つで、番組ごとにデータの読み先（`shows/{番組ID}/`）と
+サイトの URL だけが変わります。検索の索引も番組ごとです。
 
 - あとから作った番組のビルドが失敗しても、もとの番組のサイトは出ます
 - サイトの中へのリンクを足すときは、`/episodes/...` と根から書かずに `lib/base.ts` の
@@ -156,8 +185,8 @@ https://cast.image.club/lab/episodes/{slug}
       "id": "lab",
       "title": "ラボ",
       "createdAt": "2026-12-19T15:00:00.000Z",
-      "websiteUrl": "https://cast.image.club/lab",
-      "feedUrl": "https://cast.image.club/lab/feed.xml",
+      "websiteUrl": "https://lab.image.club",
+      "feedUrl": "https://lab.image.club/feed.xml",
       "apiBase": "/api/shows/lab"
     }
   ]
@@ -170,17 +199,18 @@ https://cast.image.club/lab/episodes/{slug}
 { "id": "lab", "title": "ラボ" }
 ```
 
-`id` は公開サイトのパスと R2 の置き場所になります。あとから変えられません。
+`id` は公開サイトのサブドメイン（`{id}.image.club`）と R2 の置き場所になります。あとから変えられません。
 
 - 英小文字で始まる 2〜32 文字。英小文字・数字・ハイフン。ハイフンでは終われない
 - `episodes`・`page`・`about`・`search`・`og`・`assets`・`api`・`shows` など、公開サイトの
   パスと重なる名前は使えない
+- `cast`・`caster`・`www` など、すでに使っているサブドメインと重なる名前も使えない
 
 | ステータス | 場合 |
 |-----------|------|
-| `201` | 作った。`shows/{id}/index.json` に空の設定が置かれる |
+| `201` | 作った。`shows/{id}/index.json` に空の設定が置かれる。サブドメインの行き先を足せなかったときは `warning` が付く |
 | `400` | `id` の形が違う・使えない名前・`title` がない |
-| `409` | 同じ `id` の番組がある |
+| `409` | 同じ `id` の番組がある・そのサブドメインですでに何かが動いている |
 
 ## DELETE /api/shows/:show?confirm={id}
 
@@ -191,7 +221,7 @@ https://cast.image.club/lab/episodes/{slug}
 { "success": true, "deletedCount": 42 }
 ```
 
-終わると公開サイトを作り直します。
+サブドメインの route も消します（消せなかったときは `warning` が付く）。終わると公開サイトを作り直します。
 
 `DELETE /api/podcast/reset`（もとからある番組を全部消す）は、`shows/` と `shows.json` には
 触りません。`DELETE /api/shows/:show/podcast/reset` は、その番組の下だけを空にします

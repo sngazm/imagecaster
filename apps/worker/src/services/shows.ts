@@ -190,7 +190,7 @@ export function envForShow(env: Env, show: ShowEntry, secrets: ShowSecrets = {})
     R2_BUCKET: scopeBucket(env.R2_BUCKET, prefix),
     R2_KEY_PREFIX: prefix,
     R2_PUBLIC_URL: `${env.R2_PUBLIC_URL}/${SHOWS_PREFIX}${show.id}`,
-    WEBSITE_URL: `${env.WEBSITE_URL}/${show.id}`,
+    WEBSITE_URL: show.host ? `https://${show.host}` : `${env.WEBSITE_URL}/${show.id}`,
     PODCAST_TITLE: show.title,
     // 番組に鍵が登録してあれば、その番組のものを使う。無ければ外す（Image Cast の鍵は渡さない）
     BLUESKY_IDENTIFIER: secrets.BLUESKY_IDENTIFIER || undefined,
@@ -298,7 +298,7 @@ export type CreateShowResult =
 
 export async function createShow(
   env: Env,
-  input: { id: unknown; title: unknown },
+  input: { id: unknown; title: unknown; host?: string | null },
   now: Date = new Date()
 ): Promise<CreateShowResult> {
   const invalid = validateShowId(input.id);
@@ -313,7 +313,12 @@ export async function createShow(
     return { ok: false, status: 409, error: `番組 "${id}" はすでにあります` };
   }
 
-  const show: ShowEntry = { id, title, createdAt: now.toISOString() };
+  const show: ShowEntry = {
+    id,
+    title,
+    createdAt: now.toISOString(),
+    ...(input.host ? { host: input.host } : {}),
+  };
 
   // 公開サイトのビルドが読めるように、空の index.json を先に置く
   const showEnv = envForShow(env, show);
@@ -350,9 +355,13 @@ export async function createShow(
  * 一覧から外すのを先にする。消している途中で止まっても、Cron や API がこの番組を
  * 触りに行かない。残ったファイルは、同じ ID で作り直してもう一度廃止すれば消える。
  */
-export async function deleteShow(env: Env, id: string): Promise<{ deletedCount: number } | null> {
+export async function deleteShow(
+  env: Env,
+  id: string
+): Promise<{ deletedCount: number; show: ShowEntry } | null> {
   const index = await getShows(env);
-  if (!index.shows.some((s) => s.id === id)) return null;
+  const show = index.shows.find((s) => s.id === id);
+  if (!show) return null;
 
   index.shows = index.shows.filter((s) => s.id !== id);
   await saveShows(env, index);
@@ -375,5 +384,5 @@ export async function deleteShow(env: Env, id: string): Promise<{ deletedCount: 
     cursor = listed.truncated ? listed.cursor : undefined;
   } while (cursor);
 
-  return { deletedCount };
+  return { deletedCount, show };
 }

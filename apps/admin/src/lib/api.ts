@@ -512,7 +512,10 @@ export const api = {
 
   /** 番組を作る。id は公開サイトのパスになり、あとから変えられない */
   createShow: (id: string, title: string) =>
-    request<ShowInfo>("/api/shows", { method: "POST", body: JSON.stringify({ id, title }) }),
+    request<ShowInfo & { warning?: string }>("/api/shows", {
+      method: "POST",
+      body: JSON.stringify({ id, title }),
+    }),
 
   /** 番組の外部連携の鍵が登録してあるか */
   getShowSecrets: (id: string) => request<ShowSecretsResponse>(`/api/shows/${id}/secrets`),
