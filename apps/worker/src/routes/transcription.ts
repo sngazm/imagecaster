@@ -1,3 +1,4 @@
+import { envForShow, episodeRef, getShows } from "../services/shows";
 import { Hono } from "hono";
 import { AwsClient } from "aws4fetch";
 import type {
@@ -105,13 +106,13 @@ const transcriptionQueue = new Hono<{ Bindings: Env }>();
  * クエリパラメータ:
  * - limit: 取得件数（デフォルト: 1、最大: 10）
  */
-transcriptionQueue.get("/queue", async (c) => {
-  const limitParam = c.req.query("limit");
-  const limit = Math.min(Math.max(parseInt(limitParam || "1", 10) || 1, 1), 10);
-
-  const candidates = await getQueueCandidates(c.env);
+/**
+ * 番組 1 つぶんの、いま取れる文字起こし待ち
+ */
+async function collectQueueItems(env: Env, limit: number): Promise<TranscriptionQueueItem[]> {
+  const candidates = await getQueueCandidates(env);
   const queueItems: TranscriptionQueueItem[] = [];
-  const index = await getIndex(c.env);
+  const index = await getIndex(env);
   const settings = index.podcast.transcriptRefine;
 
   for (const meta of candidates) {
@@ -156,13 +157,45 @@ transcriptionQueue.get("/queue", async (c) => {
 
       // 管理画面から上げた zip があれば、その URL も渡す
       if (meta.tracksUploadedAt) {
-        const signed = await createPresignedUrl(c.env, tracksKey(meta.storageKey), {
+        const signed = await createPresignedUrl(env, tracksKey(meta.storageKey), {
           method: "GET",
         });
         item.tracksZipUrl = signed.url;
       }
 
       queueItems.push(item);
+    }
+  }
+
+  return queueItems;
+}
+
+transcriptionQueue.get("/queue", async (c) => {
+  const limitParam = c.req.query("limit");
+  const limit = Math.min(Math.max(parseInt(limitParam || "1", 10) || 1, 1), 10);
+
+  const queueItems = await collectQueueItems(c.env, limit);
+
+  // あとから作った番組のぶんも続けて出す（もとからある番組が先）。
+  //
+  // 頼まれたときだけ出す（?shows=1）。番組を知らない文字起こしマシンに渡すと、Image Cast の
+  // 宛先に完了の通知を送ったり、Image Cast の収録フォルダからトラックを探したりしてしまう。
+  //
+  // id は「番組ID~エピソードID」にして返す。受け取った側は、今までどおり
+  // /api/episodes/{id}/... を呼べば、その番組のエピソードに届く（index.ts が振り分ける）
+  if (c.req.query("shows") === "1" && !c.env.SHOW_ID) {
+    const { shows } = await getShows(c.env);
+    for (const show of shows) {
+      if (queueItems.length >= limit) break;
+      const showEnv = envForShow(c.env, show);
+      const items = await collectQueueItems(showEnv, limit - queueItems.length);
+      for (const item of items) {
+        queueItems.push({
+          ...item,
+          id: episodeRef(show.id, item.id),
+          show: { id: show.id, title: show.title, websiteUrl: showEnv.WEBSITE_URL },
+        });
+      }
     }
   }
 

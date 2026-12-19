@@ -245,6 +245,8 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | GET | /api/shows/:show | 番組 1 つ |
 | DELETE | /api/shows/:show?confirm={id} | 番組を廃止する（置き場所ごと消す） |
 | * | /api/shows/:show/... | その番組の API。`/api/...` と同じものが出る |
+| * | /api/episodes/{show}~{id}/... | 番組をまたいだ名前でエピソードを指す（文字起こしマシン用） |
+| GET | /api/transcription/queue?shows=1 | 文字起こし待ちを全番組ぶん（番組のぶんは id が `{show}~{id}`） |
 
 ※ もとからある番組（Image Cast）は R2 の直下・`/api/...` のまま動かさない。あとから作る番組だけ
 `shows/{id}/` に置く。処理の側は番組を意識せず、`services/shows.ts` の `envForShow` が作る env

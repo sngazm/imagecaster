@@ -335,3 +335,72 @@ describe("Cron は全番組を回す", () => {
     expect(await keys("events/")).toEqual([]);
   });
 });
+
+describe("文字起こしの待ち行列を番組をまたいで出す", () => {
+  async function queueEpisode(base: string, slug: string) {
+    await SELF.fetch(`http://localhost${base}/episodes`, json({ title: slug, slug }));
+    await SELF.fetch(
+      `http://localhost${base}/episodes/${slug}/upload-url`,
+      json({ contentType: "audio/mpeg", fileSize: 1000 })
+    );
+    const done = await SELF.fetch(`http://localhost${base}/episodes/${slug}/upload-complete`, json({ duration: 60 }));
+    expect(done.status).toBe(200);
+  }
+
+  type Queue = { episodes: Array<{ id: string; show?: { id: string; title: string; websiteUrl: string } }> };
+
+  it("頼まれなければ、もとの番組のぶんだけ出す", async () => {
+    await createShow("lab");
+    await queueEpisode("/api/shows/lab", "lab-1");
+    await queueEpisode("/api", "ep-1");
+
+    const res = await SELF.fetch("http://localhost/api/transcription/queue?limit=10");
+    const queue = (await res.json()) as Queue;
+    expect(queue.episodes.map((e) => e.id)).toEqual(["ep-1"]);
+  });
+
+  it("?shows=1 で、もとの番組に続けて番組のぶんを「番組ID~エピソードID」で出す", async () => {
+    await createShow("lab", "ラボ");
+    await queueEpisode("/api/shows/lab", "lab-1");
+    await queueEpisode("/api", "ep-1");
+
+    const res = await SELF.fetch("http://localhost/api/transcription/queue?limit=10&shows=1");
+    const queue = (await res.json()) as Queue;
+    expect(queue.episodes.map((e) => e.id)).toEqual(["ep-1", "lab~lab-1"]);
+    expect(queue.episodes[0].show).toBeUndefined();
+    expect(queue.episodes[1].show?.id).toBe("lab");
+    expect(queue.episodes[1].show?.title).toBe("ラボ");
+    expect(queue.episodes[1].show?.websiteUrl.endsWith("/lab")).toBe(true);
+
+    // limit は全番組を合わせた数
+    const one = (await (
+      await SELF.fetch("http://localhost/api/transcription/queue?limit=1&shows=1")
+    ).json()) as Queue;
+    expect(one.episodes.map((e) => e.id)).toEqual(["ep-1"]);
+  });
+
+  it("「番組ID~エピソードID」で、その番組のエピソードに届く", async () => {
+    await createShow("lab");
+    await queueEpisode("/api/shows/lab", "lab-1");
+    // 同じ slug がもとの番組にあっても混ざらない
+    await SELF.fetch("http://localhost/api/episodes", json({ title: "本編の lab-1", slug: "lab-1" }));
+
+    const got = await SELF.fetch("http://localhost/api/episodes/lab~lab-1");
+    expect(got.status).toBe(200);
+    expect(((await got.json()) as EpisodeMeta).title).toBe("lab-1");
+
+    const lock = await SELF.fetch("http://localhost/api/episodes/lab~lab-1/transcription-lock", { method: "POST" });
+    expect(lock.status).toBe(200);
+    const inShow = (await (await SELF.fetch("http://localhost/api/shows/lab/episodes/lab-1")).json()) as EpisodeMeta;
+    expect(inShow.transcribeStatus).toBe("transcribing");
+    const inDefault = (await (await SELF.fetch("http://localhost/api/episodes/lab-1")).json()) as EpisodeMeta;
+    expect(inDefault.transcribeStatus).toBe("none");
+
+    const audio = await SELF.fetch("http://localhost/api/episodes/lab~lab-1/audio-url");
+    const { downloadUrl } = (await audio.json()) as { downloadUrl: string };
+    expect(new URL(downloadUrl).pathname).toMatch(/^\/test-bucket\/shows\/lab\/episodes\/lab-1-/);
+
+    expect((await SELF.fetch("http://localhost/api/episodes/nope~lab-1")).status).toBe(404);
+    expect((await SELF.fetch("http://localhost/api/episodes/lab~nope")).status).toBe(404);
+  });
+});

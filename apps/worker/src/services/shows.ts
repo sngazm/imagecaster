@@ -55,6 +55,25 @@ export function validateShowId(id: unknown): string | null {
   return null;
 }
 
+/**
+ * 番組をまたいでエピソードを指す名前: 「番組ID~エピソードID」
+ *
+ * 文字起こしマシンのように全番組を相手にするものが、番組ごとに URL を組み替えずに済むよう、
+ * /api/episodes/{番組ID}~{エピソードID}/... でその番組のエピソードに届くようにしてある。
+ * 番組 ID にもエピソードの slug にも ~ は入らない。
+ */
+const REF_SEPARATOR = "~";
+
+export function episodeRef(showId: string, episodeId: string): string {
+  return `${showId}${REF_SEPARATOR}${episodeId}`;
+}
+
+export function parseEpisodeRef(ref: string): { showId: string; episodeId: string } | null {
+  const at = ref.indexOf(REF_SEPARATOR);
+  if (at <= 0 || at === ref.length - 1) return null;
+  return { showId: ref.slice(0, at), episodeId: ref.slice(at + 1) };
+}
+
 export function showPrefix(id: string): string {
   return `${SHOWS_PREFIX}${id}/`;
 }
