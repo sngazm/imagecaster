@@ -111,6 +111,10 @@ export async function recordEvent(
   input: NewEvent,
   opts: { wake?: boolean; now?: Date } = {}
 ): Promise<AgentEvent | null> {
+  // あとから作った番組は、メインエージェントの流れ（収録から編集まで）に乗せていない。
+  // 積んでも誰も拾わないので積まない
+  if (env.SHOW_ID) return null;
+
   const now = opts.now ?? new Date();
   const ev: AgentEvent = {
     id: newId(now),

@@ -1,4 +1,5 @@
 import { AwsClient } from "aws4fetch";
+import { isShowsKey } from "./shows";
 import type { Env, PodcastIndex, EpisodeMeta, TemplatesIndex, DescriptionTemplate, PublishStatus, TranscribeStatus } from "../types";
 
 /**
@@ -20,7 +21,7 @@ export async function createPresignedUrl(
   });
 
   const url = new URL(
-    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET_NAME}/${key}`
+    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET_NAME}/${env.R2_KEY_PREFIX ?? ""}${key}`
   );
   url.searchParams.set("X-Amz-Expires", String(expiresIn));
 
@@ -553,8 +554,13 @@ export async function deleteAllData(env: Env): Promise<{
   do {
     const listed = await env.R2_BUCKET.list({ cursor, limit: 1000 });
 
-    if (listed.objects.length > 0) {
-      const keys = listed.objects.map((obj) => obj.key);
+    // あとから作った番組（shows/ と shows.json）は、この番組の持ち物ではないので残す。
+    // 番組用のバケットから呼ばれたときは、そもそもその番組の下しか一覧に出ない
+    const keys = listed.objects
+      .map((obj) => obj.key)
+      .filter((key) => env.R2_KEY_PREFIX || !isShowsKey(key));
+
+    if (keys.length > 0) {
       deletedKeys.push(...keys);
 
       // バッチ削除
