@@ -1,5 +1,6 @@
 ---
-import { stripHtml } from "../lib/api";
+import { getPodcastIndex, stripHtml } from "../lib/api";
+import { SHOW_ID, href, stripBase } from "../lib/base";
 import { OG_WIDTH, OG_HEIGHT } from "../lib/og-card";
 
 interface Props {
@@ -11,7 +12,9 @@ interface Props {
 }
 
 const { title, description = "ポッドキャスト配信サイト", ogImage, ogType = "website" } = Astro.props;
-const siteTitle = import.meta.env.SITE_TITLE || "Podcast";
+// あとから作った番組では、番組の設定のタイトルを出す（SITE_TITLE はもとの番組のもの）
+const showPodcast = SHOW_ID ? (await getPodcastIndex()).podcast : null;
+const siteTitle = showPodcast?.title || import.meta.env.SITE_TITLE || "Podcast";
 const fullTitle = title === siteTitle ? title : `${title} | ${siteTitle}`;
 const plainDescription = stripHtml(description);
 const canonicalUrl = Astro.url.href;
@@ -30,7 +33,7 @@ function toAbsoluteUrl(url: string | undefined): string | undefined {
 const absoluteOgImage = toAbsoluteUrl(ogImage);
 
 // いまどのページにいるか（ナビの下線）
-const path = Astro.url.pathname;
+const path = stripBase(Astro.url.pathname);
 const isAbout = path.startsWith("/about");
 const isSearch = path.startsWith("/search");
 const isEpisodes = !isAbout && !isSearch;
@@ -63,20 +66,27 @@ const isEpisodes = !isAbout && !isSearch;
     <meta name="twitter:description" content={plainDescription} />
     {absoluteOgImage && <meta name="twitter:image" content={absoluteOgImage} />}
     {/* パイナポとおさる。SSG なのでビルドで選ぶと全員同じになる。開くたびにブラウザで選ぶ */}
-    <link rel="icon" type="image/png" href="/favicon-pineapple.png" id="favicon" />
-    <script is:inline>
-      (function pickFavicon() {
-        const icons = ['/favicon-pineapple.png', '/favicon-monkey.png'];
-        document.getElementById('favicon').href = icons[Math.floor(Math.random() * icons.length)];
-      })();
-    </script>
+    {showPodcast ? (
+      // パイナポとおさるは Image Cast のもの。あとから作った番組はアートワークを出す
+      showPodcast.artworkUrl && <link rel="icon" href={showPodcast.artworkUrl} />
+    ) : (
+      <>
+        <link rel="icon" type="image/png" href="/favicon-pineapple.png" id="favicon" />
+        <script is:inline>
+          (function pickFavicon() {
+            const icons = ['/favicon-pineapple.png', '/favicon-monkey.png'];
+            document.getElementById('favicon').href = icons[Math.floor(Math.random() * icons.length)];
+          })();
+        </script>
+      </>
+    )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
     />
-    <link rel="alternate" type="application/rss+xml" title={siteTitle} href="/feed.xml" />
+    <link rel="alternate" type="application/rss+xml" title={siteTitle} href={href("/feed.xml")} />
     <meta name="color-scheme" content="light dark" />
     <title>{fullTitle}</title>
     <!-- テーマ初期化（FOUC防止） -->
@@ -101,12 +111,12 @@ const isEpisodes = !isAbout && !isSearch;
       </div>
 
       <header class="mx-auto flex w-full max-w-[1000px] items-center justify-between gap-3 py-2 pl-5 pr-1 sm:px-8 sm:py-4">
-        <a href="/" class="whitespace-nowrap text-base font-bold tracking-tight text-text transition-colors hover:text-accent dark:text-text-dark sm:text-lg">
+        <a href={href("/")} class="whitespace-nowrap text-base font-bold tracking-tight text-text transition-colors hover:text-accent dark:text-text-dark sm:text-lg">
           {siteTitle}
         </a>
         <nav class="flex items-center whitespace-nowrap text-[13px] font-medium sm:gap-5 sm:text-sm">
           <a
-            href="/"
+            href={href("/")}
             class:list={[
               "flex min-h-11 items-center px-2 transition-colors hover:text-accent sm:px-0",
               isEpisodes ? "text-text dark:text-text-dark" : "text-text-muted dark:text-text-muted-dark",
@@ -115,7 +125,7 @@ const isEpisodes = !isAbout && !isSearch;
             <span class:list={[isEpisodes && "border-b-2 border-ink pb-0.5 dark:border-ink-dark"]}>エピソード</span>
           </a>
           <a
-            href="/about"
+            href={href("/about")}
             class:list={[
               "flex min-h-11 items-center px-2 transition-colors hover:text-accent sm:px-0",
               isAbout ? "text-text dark:text-text-dark" : "text-text-muted dark:text-text-muted-dark",
@@ -124,7 +134,7 @@ const isEpisodes = !isAbout && !isSearch;
             <span class:list={[isAbout && "border-b-2 border-ink pb-0.5 dark:border-ink-dark"]}>番組について</span>
           </a>
           <a
-            href="/search"
+            href={href("/search")}
             aria-label="検索"
             class:list={[
               "flex h-11 w-10 items-center justify-center transition-colors hover:text-accent sm:w-auto sm:gap-1.5",
@@ -168,7 +178,7 @@ const isEpisodes = !isAbout && !isSearch;
 
       <footer class="mx-auto flex w-full max-w-[1000px] flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-6 text-xs text-text-muted dark:border-border-dark dark:text-text-muted-dark sm:px-8">
         <p>© {new Date().getFullYear()} {siteTitle}</p>
-        <a href="/feed.xml" class="transition-colors hover:text-accent">RSS</a>
+        <a href={href("/feed.xml")} class="transition-colors hover:text-accent">RSS</a>
       </footer>
     </div>
 

@@ -102,7 +102,11 @@ export async function getTranscriptSegments(
   }
 }
 
-const R2_PUBLIC_URL = process.env.R2_PUBLIC_URL || "";
+// あとから作った番組のデータは shows/{番組ID}/ の下に、直下と同じ構造で入っている
+const R2_ROOT_URL = process.env.R2_PUBLIC_URL || "";
+const R2_PUBLIC_URL = process.env.SHOW_ID
+  ? `${R2_ROOT_URL}/shows/${process.env.SHOW_ID}`
+  : R2_ROOT_URL;
 
 // ビルド時キャッシュ（同じデータを何度も取得しないようにする）
 let cachedPodcastIndex: PodcastIndex | null = null;
