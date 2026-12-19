@@ -1,6 +1,17 @@
 import { Hono } from "hono";
 import type { Env, ShowEntry } from "../types";
-import { createShow, deleteShow, envForShow, findShow, getShows } from "../services/shows";
+import {
+  SHOW_SECRET_KEYS,
+  createShow,
+  deleteShow,
+  describeShowSecrets,
+  envForShow,
+  findShow,
+  getShowSecrets,
+  getShows,
+  updateShowSecrets,
+  type ShowSecretKey,
+} from "../services/shows";
 import { getIndex } from "../services/r2";
 import { triggerWebRebuild } from "../services/deploy";
 
@@ -72,4 +83,55 @@ shows.delete("/:show", async (c) => {
   await triggerWebRebuild(c.env);
 
   return c.json({ success: true, deletedCount: result.deletedCount });
+});
+
+/**
+ * GET /api/shows/:show/secrets - 外部連携の鍵が登録してあるか
+ *
+ * 鍵そのものは返さない。Bluesky のアカウント名だけは、どこに出るかが分かるように返す。
+ */
+shows.get("/:show/secrets", async (c) => {
+  const show = await findShow(c.env, c.req.param("show"));
+  if (!show) return c.json({ error: "Show not found" }, 404);
+  return c.json({
+    available: Boolean(c.env.SHOW_SECRETS),
+    secrets: describeShowSecrets(await getShowSecrets(c.env, show.id)),
+  });
+});
+
+/**
+ * PUT /api/shows/:show/secrets - 鍵を足す・差し替える・外す
+ *
+ * 送った鍵だけが変わる。null か空文字を送ると外れる。
+ */
+shows.put("/:show/secrets", async (c) => {
+  const show = await findShow(c.env, c.req.param("show"));
+  if (!show) return c.json({ error: "Show not found" }, 404);
+  if (!c.env.SHOW_SECRETS) {
+    return c.json({ error: "鍵の置き場（SHOW_SECRETS）が設定されていません" }, 501);
+  }
+
+  const body = await c.req.json<Record<string, unknown>>().catch(() => null);
+  if (!body || typeof body !== "object") return c.json({ error: "Invalid JSON" }, 400);
+
+  const changes: Partial<Record<ShowSecretKey, string | null>> = {};
+  for (const [key, value] of Object.entries(body)) {
+    if (!(SHOW_SECRET_KEYS as readonly string[]).includes(key)) {
+      return c.json({ error: `登録できない鍵です: ${key}` }, 400);
+    }
+    if (value !== null && typeof value !== "string") {
+      return c.json({ error: `${key} は文字列か null にしてください` }, 400);
+    }
+    changes[key as ShowSecretKey] = value;
+  }
+
+  const next = await updateShowSecrets(c.env, show.id, changes);
+
+  // Bluesky は片方だけでは投稿できない。気づけるように知らせる
+  const incomplete = Boolean(next.BLUESKY_IDENTIFIER) !== Boolean(next.BLUESKY_PASSWORD);
+  return c.json({
+    available: true,
+    secrets: describeShowSecrets(next),
+    ...(incomplete ? { warning: "Bluesky はアカウントとアプリパスワードの両方が要ります" } : {}),
+  });
 });

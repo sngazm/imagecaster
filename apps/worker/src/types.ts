@@ -27,6 +27,9 @@ export interface Env {
   // 更新したトークンの置き場（任意）。Worker は自分の secret を書き換えられず、R2 は公開されて
   // いるので鍵を置けない。これが無ければ更新せず、secret のトークンを切れるまで使う
   CLIP_SECRETS?: KVNamespace;
+  // あとから作った番組ごとの外部連携の鍵の置き場（services/shows.ts）。もとからある番組は
+  // 今までどおり Worker の secret を使う
+  SHOW_SECRETS?: KVNamespace;
   // Cloudflare Pages API（ビルド状況確認用）
   CLOUDFLARE_API_TOKEN?: string;
   PAGES_PROJECT_NAME?: string;

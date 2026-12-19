@@ -244,6 +244,7 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | POST | /api/shows | 番組を作る（id は公開サイトのパスになる） |
 | GET | /api/shows/:show | 番組 1 つ |
 | DELETE | /api/shows/:show?confirm={id} | 番組を廃止する（置き場所ごと消す） |
+| GET/PUT | /api/shows/:show/secrets | 番組ごとの外部連携の鍵（KV の SHOW_SECRETS。値は返さない） |
 | * | /api/shows/:show/... | その番組の API。`/api/...` と同じものが出る |
 | * | /api/episodes/{show}~{id}/... | 番組をまたいだ名前でエピソードを指す（文字起こしマシン用） |
 | GET | /api/transcription/queue?shows=1 | 文字起こし待ちを全番組ぶん（番組のぶんは id が `{show}~{id}`） |
@@ -252,8 +253,8 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 `shows/{id}/` に置く。処理の側は番組を意識せず、`services/shows.ts` の `envForShow` が作る env
 （鍵の頭に `shows/{id}/` を付けるバケットと番組の URL）を受け取る。**R2 の鍵や URL を足すときは
 `env.R2_BUCKET` / `env.R2_PUBLIC_URL` / `env.WEBSITE_URL` を通すこと**（Presigned URL を自分で組む
-ときは `env.R2_KEY_PREFIX` を付ける）。あとから作った番組では外への投稿（Bluesky・Discord・
-Instagram・Patreon）と出来事を止めている。詳細は `apps/docs/.../api/shows.md`
+ときは `env.R2_KEY_PREFIX` を付ける）。あとから作った番組には Worker の secret を渡さない。外への投稿（Bluesky・Discord・
+Instagram）は番組ごとに登録した鍵があるものだけ出し、Patreon と出来事は止めている。詳細は `apps/docs/.../api/shows.md`
 
 ### Settings
 | Method | Path | 説明 |

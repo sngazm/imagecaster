@@ -488,6 +488,21 @@ export interface ShowsResponse {
   shows: ShowInfo[];
 }
 
+/** 番組ごとに登録できる外部連携の鍵 */
+export type ShowSecretKey =
+  | "BLUESKY_IDENTIFIER"
+  | "BLUESKY_PASSWORD"
+  | "DISCORD_WEBHOOK_URL"
+  | "INSTAGRAM_ACCESS_TOKEN";
+
+export interface ShowSecretsResponse {
+  /** 鍵の置き場があるか。無ければ登録できない */
+  available: boolean;
+  /** 登録してあるかどうか。鍵そのものは返らない（Bluesky のアカウント名だけ value が付く） */
+  secrets: Record<ShowSecretKey, { set: boolean; value?: string }>;
+  warning?: string;
+}
+
 export const editingAudioUrl = (ep: number, name: string) =>
   `${API_BASE}${apiPath(`/api/editing/${ep}/audio/${encodeURIComponent(name)}`)}`;
 
@@ -498,6 +513,16 @@ export const api = {
   /** 番組を作る。id は公開サイトのパスになり、あとから変えられない */
   createShow: (id: string, title: string) =>
     request<ShowInfo>("/api/shows", { method: "POST", body: JSON.stringify({ id, title }) }),
+
+  /** 番組の外部連携の鍵が登録してあるか */
+  getShowSecrets: (id: string) => request<ShowSecretsResponse>(`/api/shows/${id}/secrets`),
+
+  /** 鍵を足す・差し替える・外す（null で外す）。送った鍵だけが変わる */
+  updateShowSecrets: (id: string, changes: Partial<Record<ShowSecretKey, string | null>>) =>
+    request<ShowSecretsResponse>(`/api/shows/${id}/secrets`, {
+      method: "PUT",
+      body: JSON.stringify(changes),
+    }),
 
   /** 番組を廃止する。音声もフィードも消える */
   deleteShow: (id: string) =>
