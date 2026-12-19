@@ -106,4 +106,51 @@ describe("generateFeed", () => {
 
     expect(feed).toContain('<guid isPermaLink="false">ep-1</guid>');
   });
+  describe("概要欄の文字起こしリンク", () => {
+    const withTranscript: EpisodeMeta = {
+      ...baseEpisode,
+      transcriptUrl: "https://example.com/episodes/episode-1/transcript.vtt",
+    };
+    const link =
+      '<p>この回の文字起こしはこちら<br><a href="https://example.com/episodes/episode-1/#transcript">https://example.com/episodes/episode-1/#transcript</a></p>';
+
+    const descriptionOf = (feed: string) =>
+      feed.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/)![1];
+
+    it("文字起こしがある回は、紹介文の後・決まり文句の見出しの前に足す", () => {
+      const feed = generateFeed(basePodcastIndex, [
+        {
+          ...withTranscript,
+          description:
+            "<p>今回の話</p><p><strong>■参考リンク</strong></p><p>a</p><p><strong>■プロフィール</strong></p>",
+        },
+      ]);
+
+      expect(descriptionOf(feed)).toBe(
+        `<p>今回の話</p>${link}<p><strong>■参考リンク</strong></p><p>a</p><p><strong>■プロフィール</strong></p>`
+      );
+    });
+
+    it("見出しがなければ末尾に足す", () => {
+      const feed = generateFeed(basePodcastIndex, [withTranscript]);
+
+      expect(descriptionOf(feed)).toBe(`Test episode${link}`);
+    });
+
+    it("文字起こしがない回には足さない", () => {
+      const feed = generateFeed(basePodcastIndex, [baseEpisode]);
+
+      expect(descriptionOf(feed)).toBe("Test episode");
+    });
+
+    it("説明文に {{TRANSCRIPT_URL}} を書いた回は二重に足さず、同じ場所を指す", () => {
+      const feed = generateFeed(basePodcastIndex, [
+        { ...withTranscript, description: '<p><a href="{{TRANSCRIPT_URL}}">文字起こし</a></p>' },
+      ]);
+
+      expect(descriptionOf(feed)).toBe(
+        '<p><a href="https://example.com/episodes/episode-1/#transcript">文字起こし</a></p>'
+      );
+    });
+  });
 });

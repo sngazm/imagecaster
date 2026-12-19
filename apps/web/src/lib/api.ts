@@ -357,7 +357,7 @@ export function splitDescriptionAtReferenceLinks(
 
 /**
  * 説明文のプレースホルダーを置換
- * {{TRANSCRIPT_URL}} - 文字起こしページへのリンク
+ * {{TRANSCRIPT_URL}} - 文字起こしへのリンク（エピソードページの文字起こしの見出し）
  * {{EPISODE_URL}} - エピソードページへのリンク
  * {{AUDIO_URL}} - 音声ファイルへのリンク
  * {{REFERENCE_LINKS}} - 参考リンク一覧
@@ -368,8 +368,9 @@ export function processDescription(
   websiteUrl: string
 ): string {
   const episodePageUrl = `${websiteUrl}/episodes/${episode.slug || episode.id}`;
+  // 文字起こしはエピソードページの中にある（/transcript というページはない）
   const transcriptPageUrl = episode.transcriptUrl
-    ? `${episodePageUrl}/transcript`
+    ? `${episodePageUrl}/#transcript`
     : "";
 
   let result = description

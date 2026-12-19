@@ -54,6 +54,20 @@ RSS 2.0 + iTunes ポッドキャスト拡張仕様に準拠しています。
 </rss>
 ```
 
+## 概要欄の文字起こしリンク
+
+文字起こしがある回は、フィードの `<description>` に次の段落を自動で足します。
+
+```html
+<p>この回の文字起こしはこちら<br><a href="https://{サイト}/episodes/{slug}/#transcript">https://{サイト}/episodes/{slug}/#transcript</a></p>
+```
+
+- 置く場所は、その回の紹介文のすぐ後（最初の `<p><strong>■…</strong></p>` の見出しの前）。見出しがなければ末尾
+- リンク先はエピソードページの文字起こしの見出し（`#transcript`）。Spotify のように HTML を落とすアプリでも開けるよう、URL をそのまま文字として出す
+- 文字起こしがない回（`transcriptUrl` が空）と、説明文に `{{TRANSCRIPT_URL}}` を自分で書いた回には足さない
+- 足すのはフィードだけで、公開サイトのエピソードページの説明文には出さない（同じページの中なので）
+- 新しいフィードに入るのは、次に `feed.xml` が作り直されたとき（上の「更新タイミング」）
+
 ## Apple Podcasts への登録
 
 1. Podcast 設定で RSS フィード URL を確認

@@ -125,7 +125,7 @@ function replacePlaceholders(html: string, ctx: PreviewContext): string {
   const websiteUrl = ctx.websiteUrl || "";
   const episodePageUrl = slug ? `${websiteUrl}/episodes/${slug}` : "";
   const transcriptPageUrl = ctx.transcriptUrl && slug
-    ? `${websiteUrl}/episodes/${slug}/transcript`
+    ? `${websiteUrl}/episodes/${slug}/#transcript`
     : "";
   const audioUrl = ctx.audioUrl || ctx.sourceAudioUrl || "";
 
