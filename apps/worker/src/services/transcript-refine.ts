@@ -231,7 +231,8 @@ function isSameSpeaker(a: TranscriptSegment, b: TranscriptSegment): boolean {
 }
 
 /** 日本語の文字の後に続く言い直しの印（Scribe の「長い-- 長い時間」「管理を- して」） */
-const RESTART_MARK_INNER = /([^\x00-\x7f])\s*-{1,2}\s*(?=[^\x00-\x7f\s])/g;
+// 後ろは英字でもよい（「ミット-- BANT」）。英数字に挟まれたハイフンは前が英数字なので当たらない
+const RESTART_MARK_INNER = /([^\x00-\x7f])\s*-{1,2}\s*(?=\S)/g;
 const RESTART_MARK_END = /([^\x00-\x7f])\s*-{1,2}\s*$/;
 const RESTART_MARK_START = /^\s*-{1,2}\s*(?=[^\x00-\x7f])/;
 

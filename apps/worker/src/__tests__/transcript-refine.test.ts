@@ -1429,6 +1429,13 @@ describe("normalizeRestartMarks", () => {
     expect(segments.map((s) => s.text)).toEqual(["それはちょっと…", "そうですね。"]);
   });
 
+  it("日本語の後なら、続きが英字でも読点にする", () => {
+    // 辞書が「BANT」を「番頭」に直すのは印を直した後なので、ここで落とさないと残る
+    const { segments } = normalizeRestartMarks([seg(0, 2, "その番頭、ミット-- BANTとか", "鉄塔")]);
+
+    expect(segments[0].text).toBe("その番頭、ミット、BANTとか");
+  });
+
   it("読点の後の印は読点を重ねない", () => {
     const { segments } = normalizeRestartMarks([seg(0, 2, "あの、-- そうです", "あずま")]);
 
