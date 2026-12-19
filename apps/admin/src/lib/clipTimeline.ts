@@ -7,9 +7,9 @@
  * 片方だけ変えないこと。
  */
 
-import type { ClipDraft, ClipDraftCard, ClipDraftSub, ClipSpan } from "./api";
+import type { ClipDraft, ClipDraftCard, ClipDraftCg, ClipDraftSub, ClipSpan } from "./api";
 import type { ClipLayout, ClipMetrics } from "./clipGlyphs";
-import { rgb } from "./clipGlyphs";
+import { pyRound, rgb } from "./clipGlyphs";
 
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 /** 0→1 を滑らかに。両端の角を取る */
@@ -222,7 +222,37 @@ export function fadeAt(tl: Timeline, tau: number, fade: number): number {
 }
 
 /**
- * 画像を白い枠に収めて置く。枠は画像に合わせて縮める。画像は拡大しない
+ * 画像を白い枠に収めた大きさ（出入りの伸び縮みの前）。card_upscale 倍までは拡大する
+ */
+export function cardSize(layout: ClipLayout, image: HTMLImageElement): { w: number; h: number } {
+  const pad = layout.card_pad;
+  const fit = Math.min(
+    (layout.card_w - pad * 2) / image.naturalWidth,
+    (layout.card_h - pad * 2) / image.naturalHeight,
+    layout.card_upscale
+  );
+  const k = Math.abs(fit - 1) > 1e-3 ? fit : 1;
+  return {
+    w: Math.max(1, pyRound(image.naturalWidth * k)) + pad * 2,
+    h: Math.max(1, pyRound(image.naturalHeight * k)) + pad * 2,
+  };
+}
+
+/** カードの中心。card_top があれば上端をそこに揃える */
+export function cardCenter(layout: ClipLayout, size: { h: number }): { cx: number; cy: number } {
+  if (layout.card_top) return { cx: layout.card_cx, cy: layout.card_top + Math.floor(size.h / 2) };
+  return { cx: layout.card_cx, cy: layout.card_cy };
+}
+
+/** カードの下端（字幕をそこへ合わせて下げる）。card_top の無いレイアウトでは使わない */
+export function cardBottom(layout: ClipLayout, image: HTMLImageElement): number | null {
+  if (!layout.card_top) return null;
+  const size = cardSize(layout, image);
+  return cardCenter(layout, size).cy + Math.floor(size.h / 2);
+}
+
+/**
+ * 画像を白い枠に収めて置く。枠は画像に合わせて縮める
  */
 export function drawCard(
   ctx: CanvasRenderingContext2D,
@@ -232,15 +262,12 @@ export function drawCard(
   state: CardState
 ): void {
   const pad = layout.card_pad;
-  const fit = Math.min(
-    (layout.card_w - pad * 2) / image.naturalWidth,
-    (layout.card_h - pad * 2) / image.naturalHeight,
-    1
-  );
-  const w = (Math.round(image.naturalWidth * fit) + pad * 2) * state.scale;
-  const h = (Math.round(image.naturalHeight * fit) + pad * 2) * state.scale;
-  const x = layout.card_cx - w / 2;
-  const y = layout.card_cy - h / 2;
+  const size = cardSize(layout, image);
+  const { cx, cy } = cardCenter(layout, size);
+  const w = size.w * state.scale;
+  const h = size.h * state.scale;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
   const p = pad * state.scale;
 
   ctx.save();
@@ -253,5 +280,76 @@ export function drawCard(
   ctx.strokeStyle = rgb(metrics.card.edge);
   ctx.stroke();
   ctx.drawImage(image, x + p, y + p, w - p * 2, h - p * 2);
+  ctx.restore();
+}
+
+export interface CgState {
+  cg: ClipDraftCg;
+  /** 出ている度合い（0〜1）。カードの不透明度と字幕を下げる量に使う */
+  presence: number;
+  /** 動画のどこを出しているか（秒） */
+  videoTime: number;
+}
+
+/** 時刻 τ に出ている CG。動画が終わったら最後のコマで止めてから消える */
+export function cgAt(
+  draft: ClipDraft,
+  tl: Timeline,
+  tau: number,
+  timing: ClipMetrics["timing"]
+): CgState | null {
+  for (const cg of draft.cgs ?? []) {
+    const at = toTau(tl, cg.at);
+    if (at === null) continue;
+    const dt = tau - at;
+    const duration = cg.length + timing.cgIn * 0.5 + timing.cgOut + timing.cgTail;
+    if (dt < 0 || dt >= duration) continue;
+    const presence = ease(dt / timing.cgIn) * ease((duration - dt) / timing.cgOut);
+    if (presence <= 0.001) continue;
+    const videoTime = Math.min(Math.max(0, dt - timing.cgIn * 0.5), Math.max(0, cg.length - 1 / 30));
+    return { cg, presence, videoTime };
+  }
+  return null;
+}
+
+/**
+ * CG を白い縁つきのカードで置く。video が描けなければ、場所だけを色で示す
+ */
+export function drawCg(
+  ctx: CanvasRenderingContext2D,
+  metrics: ClipMetrics,
+  layout: ClipLayout,
+  state: CgState,
+  video: HTMLVideoElement | null
+): void {
+  const edge = Math.max(2, pyRound((8 * Math.min(layout.width, layout.height)) / 1080));
+  const sc = 0.92 + 0.08 * state.presence;
+  const W = (layout.cg_w + edge * 2) * sc;
+  const H = (layout.cg_h + edge * 2) * sc;
+  const x = layout.cg_x - edge + (layout.cg_w + edge * 2 - W) / 2;
+  const y = layout.cg_y - edge + (layout.cg_h + edge * 2 - H) / 2;
+  ctx.save();
+  ctx.globalAlpha = state.presence;
+  ctx.fillStyle = rgb(metrics.head.bg);
+  ctx.fillRect(x, y, W, H);
+  const ix = x + edge * sc;
+  const iy = y + edge * sc;
+  const iw = layout.cg_w * sc;
+  const ih = layout.cg_h * sc;
+  if (video && video.readyState >= 2 && video.videoWidth > 0) {
+    // 横幅に合わせて広げ、高さがはみ出たら上から 1/4 のところで切る（動画と同じ）
+    const k = layout.cg_w / video.videoWidth;
+    const scaledH = video.videoHeight * k;
+    const top = Math.max(0, pyRound((scaledH - layout.cg_h) * 0.25)) / k;
+    ctx.drawImage(video, 0, top, video.videoWidth, layout.cg_h / k, ix, iy, iw, ih);
+  } else {
+    ctx.fillStyle = rgb(metrics.head.line);
+    ctx.fillRect(ix, iy, iw, ih);
+    ctx.fillStyle = rgb(metrics.head.bg);
+    ctx.font = `700 ${Math.round(layout.cg_h / 8)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CG", ix + iw / 2, iy + ih / 2);
+  }
   ctx.restore();
 }

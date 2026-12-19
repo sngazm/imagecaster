@@ -910,7 +910,8 @@ export const api = {
   saveClipDraft: (
     episodeId: string,
     clipId: string,
-    draft: Pick<ClipDraft, "revision" | "speed" | "spans" | "subs" | "cards">
+    draft: Pick<ClipDraft, "revision" | "speed" | "spans" | "subs" | "cards"> &
+      Partial<Pick<ClipDraft, "heading" | "cgs">>
   ) =>
     request<ClipDraft>(`/api/episodes/${episodeId}/clips/${clipId}/draft`, {
       method: "PUT",
@@ -1284,4 +1285,18 @@ export interface ClipDraft {
   /** pool 全体について、元の音声の順に並ぶ */
   subs: ClipDraftSub[];
   cards: ClipDraftCard[];
+  /** 左上の見出し。2 行まで */
+  heading?: string[];
+  /** CG のカットイン */
+  cgs?: ClipDraftCg[];
+}
+
+/**
+ * CG のカットイン 1 本。その場面を語るセリフの瞬間（at、エピソードの音声上の秒）に出す。
+ * length は動画の秒数で、そのまま出ている時間になる
+ */
+export interface ClipDraftCg {
+  at: number;
+  video: string;
+  length: number;
 }

@@ -996,6 +996,22 @@ export interface ClipDraft {
   /** pool 全体について、元の音声の順に並ぶ */
   subs: ClipDraftSub[];
   cards: ClipDraftCard[];
+  /** 左上に出す見出し。2 行まで。無ければ回番号のタブだけ出す */
+  heading?: string[];
+  /** CG のカットイン（再現 V） */
+  cgs?: ClipDraftCg[];
+}
+
+/**
+ * CG のカットイン 1 本。その場面を語るセリフの瞬間に、4:3 の動画を白い縁つきで出す
+ */
+export interface ClipDraftCg {
+  /** 出し始める時刻（エピソードの音声上の秒） */
+  at: number;
+  /** 動画の URL */
+  video: string;
+  /** 動画の秒数。そのまま出ている時間になる（いまは 6 秒） */
+  length: number;
 }
 
 export const CLIP_DEFAULT_SPEED = 1.2;
