@@ -150,6 +150,22 @@ export const DEFAULT_HALLUCINATION_SETTINGS: HallucinationSettings = {
   maxConsecutive: 4,
 };
 
+/** 日本語の文字（かな・漢字・全角記号）。空白で区切ると語が割れて見える */
+const JAPANESE_END = /[\u3000-\u30ff\u3400-\u9fff\uff01-\uff60]$/;
+const JAPANESE_START = /^[\u3000-\u30ff\u3400-\u9fff\uff01-\uff60]/;
+
+/**
+ * 句読点を付ける文字起こしか
+ *
+ * 半分以上の行に句読点があれば、句読点の無い切れ目は文の途中と見なせる。
+ * 句読点を付けない設定で起こした回は、切れ目が発話の区切りなので空白を残す
+ */
+export function isPunctuated(segments: TranscriptSegment[]): boolean {
+  if (segments.length === 0) return false;
+  const withPunctuation = segments.filter((s) => /[。、！？!?]/.test(s.text)).length;
+  return withPunctuation * 2 >= segments.length;
+}
+
 /** 文の切れ目を示す文字。これで終わっていれば区切りを足さなくてよい */
 const SENTENCE_END = /[。．！？!?、，,…」』）)\]]$/;
 
@@ -164,7 +180,12 @@ const SENTENCE_END = /[。．！？!?、，,…」』）)\]]$/;
  * 落ちることがあり（「多いかもし」「れないけど」）、そこに空白を入れると語が割れる。
  * 英数字同士だけは例外で、繋ぐと 1 語になってしまうため必ず空白を入れる。
  */
-function joinText(left: string, right: string, gapSec: number = Infinity): string {
+function joinText(
+  left: string,
+  right: string,
+  gapSec: number = Infinity,
+  punctuated: boolean = false
+): string {
   const a = left.trimEnd();
   const b = right.trimStart();
 
@@ -173,6 +194,13 @@ function joinText(left: string, right: string, gapSec: number = Infinity): strin
 
   // 句読点で終わっているなら、そのまま繋いで文の切れ目が読み取れる
   if (SENTENCE_END.test(a)) {
+    return `${a}${b}`;
+  }
+
+  // 句読点を付ける文字起こしなら、句読点の無い切れ目は文の途中の息継ぎ。
+  // 日本語同士に空白を入れると「使いどころないな と思って」「三大美徳であるところの
+  // 怠惰」のように語の間が割れて見える（#295 を Scribe で取り直したとき 39 行）
+  if (punctuated && JAPANESE_END.test(a) && JAPANESE_START.test(b)) {
     return `${a}${b}`;
   }
 
@@ -202,6 +230,34 @@ function isSameSpeaker(a: TranscriptSegment, b: TranscriptSegment): boolean {
   return Boolean(a.speaker) && a.speaker === b.speaker;
 }
 
+/** 日本語の文字の後に続く言い直しの印（Scribe の「長い-- 長い時間」「管理を- して」） */
+const RESTART_MARK_INNER = /([^\x00-\x7f])\s*-{1,2}\s*(?=[^\x00-\x7f\s])/g;
+const RESTART_MARK_END = /([^\x00-\x7f])\s*-{1,2}\s*$/;
+const RESTART_MARK_START = /^\s*-{1,2}\s*(?=[^\x00-\x7f])/;
+
+/**
+ * 言い直し・言いさしの印を日本語の書き方に直す
+ *
+ * ElevenLabs Scribe は言い直しを「--」、言いさしを「-」で書く。英語の書き方なので、
+ * 日本語の文に残ると「じっくり長い-- 長い時間」「動か--動けません」と読みづらい。
+ * 文中は読点、行末は「…」にする。英数字に挟まれたハイフン（T-shirt、GPT-4）は触らない
+ */
+export function normalizeRestartMarks(
+  segments: TranscriptSegment[]
+): { segments: TranscriptSegment[]; changed: number } {
+  let changed = 0;
+  const result = segments.map((segment) => {
+    const text = segment.text
+      .replace(RESTART_MARK_START, "")
+      .replace(RESTART_MARK_INNER, (_m, head: string) => (/[、。…，,]/.test(head) ? head : `${head}、`))
+      .replace(RESTART_MARK_END, (_m, head: string) => (/[、。…]/.test(head) ? head : `${head}…`));
+    if (text === segment.text) return segment;
+    changed++;
+    return { ...segment, text };
+  });
+  return { segments: result, changed };
+}
+
 /**
  * 同一話者の連続セグメントを統合する
  */
@@ -216,13 +272,14 @@ export function mergeSegments(
   }
 
   const merged: TranscriptSegment[] = [{ ...segments[0] }];
+  const punctuated = isPunctuated(segments);
 
   for (let i = 1; i < segments.length; i++) {
     const current = segments[i];
     const previous = merged[merged.length - 1];
 
     const gap = current.start - previous.end;
-    const mergedText = joinText(previous.text, current.text, gap);
+    const mergedText = joinText(previous.text, current.text, gap, punctuated);
     const mergedDuration = current.end - previous.start;
 
     const withinGap = opts.maxGapSec === null || gap <= opts.maxGapSec;
@@ -1244,8 +1301,9 @@ export function refineDetailed(
   };
 
   // ノイズを先に落とす。統合してからでは、まとまった文の一部になって取り除けない
+  const { segments: unmarked } = normalizeRestartMarks(data.segments);
   const { segments: unlabeled } = stripLeadingLabels(
-    data.segments,
+    unmarked,
     hallucination.leadingLabels ?? []
   );
   const { segments: cleaned } = removeHallucinations(unlabeled, hallucination.phrases);
