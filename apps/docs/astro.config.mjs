@@ -52,6 +52,7 @@ export default defineConfig({
             { label: '確認カード', slug: 'api/review-cards' },
             { label: '編集の削除候補', slug: 'api/editing' },
             { label: '出来事', slug: 'api/events' },
+            { label: '番組', slug: 'api/shows' },
           ],
         },
         {

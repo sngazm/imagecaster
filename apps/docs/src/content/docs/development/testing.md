@@ -41,6 +41,7 @@ pnpm test
 | `review-cards.test.ts` | 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる、受け取ったら `review.ready` を積む） |
 | `editing.test.ts` | 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range） |
 | `events.test.ts` | 出来事（積む・取りかかる・閉じる、送信で積まれる、エージェントを起こす・2 分は省く・失敗したら起こし直す） |
+| `shows.test.ts` | 番組（作る・廃止する、番組ごとに置き場所が分かれる、もとの番組が変わらない、Cron が全番組を回す、外への投稿の鍵を外す） |
 | `audio.test.ts` | 音声処理 |
 | `podcast.test.ts` | Podcast メタデータ |
 | `feed.test.ts` | RSS フィード生成 |

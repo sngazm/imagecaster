@@ -84,6 +84,7 @@ pnpm test
   - `review-cards.test.ts` - 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる）
   - `editing.test.ts` - 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range）
   - `events.test.ts` - 出来事（積む・取りかかる・閉じる、エージェントを起こす）
+  - `shows.test.ts` - 番組（作る・廃止する、番組ごとに置き場所が分かれる、Cron が全番組を回す）
 
 ### 新機能追加時
 
@@ -236,6 +237,22 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 ※ Web は「何が起きたか」を積んで起こすだけ。何をするかはエージェントが `ops/PLAYBOOK.md` を見て決める。
 予約公開・予約投稿のような時刻どおりの機械的な約束だけは Worker に残す。詳細は `apps/docs/.../features/main-agent.md`
 
+### Shows（番組を増やす）
+| Method | Path | 説明 |
+|--------|------|------|
+| GET | /api/shows | もとからある番組と、あとから作った番組の一覧 |
+| POST | /api/shows | 番組を作る（id は公開サイトのパスになる） |
+| GET | /api/shows/:show | 番組 1 つ |
+| DELETE | /api/shows/:show?confirm={id} | 番組を廃止する（置き場所ごと消す） |
+| * | /api/shows/:show/... | その番組の API。`/api/...` と同じものが出る |
+
+※ もとからある番組（Image Cast）は R2 の直下・`/api/...` のまま動かさない。あとから作る番組だけ
+`shows/{id}/` に置く。処理の側は番組を意識せず、`services/shows.ts` の `envForShow` が作る env
+（鍵の頭に `shows/{id}/` を付けるバケットと番組の URL）を受け取る。**R2 の鍵や URL を足すときは
+`env.R2_BUCKET` / `env.R2_PUBLIC_URL` / `env.WEBSITE_URL` を通すこと**（Presigned URL を自分で組む
+ときは `env.R2_KEY_PREFIX` を付ける）。あとから作った番組では外への投稿（Bluesky・Discord・
+Instagram・Patreon）と出来事を止めている。詳細は `apps/docs/.../api/shows.md`
+
 ### Settings
 | Method | Path | 説明 |
 |--------|------|------|
@@ -317,7 +334,9 @@ podcast-bucket/
 │   ├── open/{id}.json      # メインエージェントの未処理の出来事
 │   ├── closed/{id}.json    # 済んだ出来事（結果つき）
 │   └── wake.json           # 最後に起こした結果
-├── templates.json          # テンプレート一覧
+├── templates/descriptions.json # テンプレート一覧
+├── shows.json              # あとから作った番組の一覧
+├── shows/{id}/             # あとから作った番組（中は直下と同じ構造）
 ├── index.json              # エピソード一覧 + Podcast設定
 ├── feed.xml                # RSSフィード
 └── assets/

@@ -40,6 +40,25 @@ export interface Env {
   AGENT_FIRE_TOKEN?: string;
   // ローカル開発用
   IS_DEV?: string;
+  // あとから作った番組を扱うときだけ入る（services/shows.ts の envForShow が付ける）。
+  // 設定する環境変数ではない。R2_BUCKET は鍵の頭に R2_KEY_PREFIX を付けて読み書きするが、
+  // Presigned URL は R2 を直に指すので、作るときに自分で頭を付ける
+  SHOW_ID?: string;
+  R2_KEY_PREFIX?: string;
+}
+
+/**
+ * あとから作った番組。もとからある番組（R2 の直下）はここに載らない
+ */
+export interface ShowEntry {
+  id: string; // 公開サイトのパスと R2 の置き場所（shows/{id}/）になる
+  title: string;
+  createdAt: string;
+}
+
+/** shows.json */
+export interface ShowsIndex {
+  shows: ShowEntry[];
 }
 
 /**

@@ -110,7 +110,7 @@ async function generateDownloadUrl(
   });
 
   const url = new URL(
-    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET_NAME}/${key}`
+    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET_NAME}/${env.R2_KEY_PREFIX ?? ""}${key}`
   );
   url.searchParams.set("X-Amz-Expires", "3600");
 
@@ -136,7 +136,7 @@ async function generateUploadUrl(
   });
 
   const url = new URL(
-    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET_NAME}/${key}`
+    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET_NAME}/${env.R2_KEY_PREFIX ?? ""}${key}`
   );
   url.searchParams.set("X-Amz-Expires", "3600");
 

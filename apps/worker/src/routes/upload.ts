@@ -79,7 +79,7 @@ upload.post("/:id/upload-url", async (c) => {
 
     const key = `episodes/${meta.storageKey}/audio.mp3`;
     const url = new URL(
-      `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${c.env.R2_BUCKET_NAME}/${key}`
+      `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${c.env.R2_BUCKET_NAME}/${c.env.R2_KEY_PREFIX ?? ""}${key}`
     );
     url.searchParams.set("X-Amz-Expires", "3600");
 
@@ -373,7 +373,7 @@ upload.post("/:id/replace-url", async (c) => {
 
     const key = `episodes/${meta.storageKey}/audio.mp3`;
     const url = new URL(
-      `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${c.env.R2_BUCKET_NAME}/${key}`
+      `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${c.env.R2_BUCKET_NAME}/${c.env.R2_KEY_PREFIX ?? ""}${key}`
     );
     url.searchParams.set("X-Amz-Expires", "3600");
 
@@ -640,7 +640,7 @@ upload.post("/:id/artwork/upload-url", async (c) => {
     });
 
     const url = new URL(
-      `https://${c.env.R2_BUCKET_NAME}.${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${key}`
+      `https://${c.env.R2_BUCKET_NAME}.${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${c.env.R2_KEY_PREFIX ?? ""}${key}`
     );
 
     url.searchParams.set("X-Amz-Expires", "3600");
