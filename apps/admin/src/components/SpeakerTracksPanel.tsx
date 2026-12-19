@@ -1,3 +1,4 @@
+import { getCurrentShow } from "../lib/show";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import JSZip from "jszip";
@@ -599,7 +600,9 @@ function IconSlot({
   onSelect: (file: File) => void;
   onRemove: () => void;
 }) {
-  const builtIn = name === "あずま" || name === "鉄塔";
+  // 公開サイトに置いてあるのは Image Cast の 2 人のぶんだけ。あとから作った番組では、
+  // 同じ名前の人がいてもアイコンは出ないので、用意済みとは見せない
+  const builtIn = !getCurrentShow() && (name === "あずま" || name === "鉄塔");
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">
