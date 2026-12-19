@@ -20,6 +20,8 @@ sidebar:
 | `GET` | `/api/shows/:show` | 番組 1 つ |
 | `DELETE` | `/api/shows/:show?confirm={id}` | 番組を廃止する（置き場所ごと消す） |
 | `*` | `/api/shows/:show/...` | その番組の API。`/api/...` と同じものが出る |
+| `*` | `/api/episodes/{番組ID}~{エピソードID}/...` | 番組をまたいだ名前でエピソードを指す（文字起こしマシン用） |
+| `GET` | `/api/transcription/queue?shows=1` | 文字起こし待ちを全番組ぶん |
 
 ---
 
@@ -45,6 +47,31 @@ POST /api/shows/lab/episodes/:id/upload-url
 
 予約公開・フィードの生成・文字起こしの整形・公開サイトの作り直しは、どの番組でも動きます。
 Cron はもとからある番組を先に回し、続いて `shows.json` の番組を順に回します。
+
+## 文字起こし
+
+文字起こしマシンは 1 台で全番組を見ます。`GET /api/transcription/queue?shows=1` は、もとからある
+番組の待ちに続けて、あとから作った番組の待ちを返します。
+
+```json
+{
+  "episodes": [
+    { "id": "ep-296", "…": "…" },
+    {
+      "id": "lab~lab-1",
+      "show": { "id": "lab", "title": "ラボ", "websiteUrl": "https://cast.image.club/lab" },
+      "…": "…"
+    }
+  ]
+}
+```
+
+- あとから作った番組のエピソードは、`id` が `番組ID~エピソードID` になり、`show` が付きます
+- この `id` は `/api/episodes/{id}/...` にそのまま使えます。`/api/episodes/lab~lab-1/audio-url` は
+  `/api/shows/lab/episodes/lab-1/audio-url` と同じです。文字起こしマシンは番組ごとに URL を
+  組み替えなくて済みます
+- `shows=1` を付けなければ、もとからある番組の待ちだけを返します（今までどおり）。番組を
+  知らない文字起こしマシンが、ほかの番組のエピソードを Image Cast の回として扱わないためです
 
 ## 公開サイト
 

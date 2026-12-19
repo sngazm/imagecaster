@@ -1,7 +1,7 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import type { Env, EpisodeMeta } from "./types";
+import type { Env, EpisodeMeta, ShowEntry } from "./types";
 import { episodes } from "./routes/episodes";
 import { upload } from "./routes/upload";
 import { settings } from "./routes/settings";
@@ -22,7 +22,7 @@ import { reviewCards, pendingReviewCards } from "./routes/review-cards";
 import { editing } from "./routes/editing";
 import { events } from "./routes/events";
 import { shows } from "./routes/shows";
-import { envForShow, findShow, getShows } from "./services/shows";
+import { envForShow, findShow, getShows, parseEpisodeRef } from "./services/shows";
 import { recordEvent } from "./services/events";
 import { getIndex, saveIndex, findEpisodeBySlug, saveEpisodeMeta, syncPublishedIndex } from "./services/r2";
 import { regenerateFeed } from "./services/feed";
@@ -283,15 +283,10 @@ routes.onError((err, c) => {
 // 番組の一覧・作る・廃止する
 api.route("/shows", shows);
 
-// あとから作った番組の中身
-api.all("/shows/:show/*", async (c) => {
-  const show = await findShow(c.env, c.req.param("show"));
-  if (!show) {
-    return c.json({ error: "Show not found" }, 404);
-  }
-
+/** 番組用の env で、番組 1 つぶんの API（routes）を呼ぶ */
+function forwardToShow(c: Context<{ Bindings: Env }>, show: ShowEntry, pathname: string) {
   const url = new URL(c.req.url);
-  url.pathname = url.pathname.replace(/^\/api\/shows\/[^/]+/, "") || "/";
+  url.pathname = pathname || "/";
 
   let ctx: ExecutionContext | undefined;
   try {
@@ -300,6 +295,29 @@ api.all("/shows/:show/*", async (c) => {
     ctx = undefined;
   }
   return routes.fetch(new Request(url, c.req.raw), envForShow(c.env, show), ctx);
+}
+
+// あとから作った番組の中身
+api.all("/shows/:show/*", async (c) => {
+  const show = await findShow(c.env, c.req.param("show"));
+  if (!show) {
+    return c.json({ error: "Show not found" }, 404);
+  }
+  return forwardToShow(c, show, new URL(c.req.url).pathname.replace(/^\/api\/shows\/[^/]+/, ""));
+});
+
+// 番組をまたいだエピソードの名前（番組ID~エピソードID）で来たものを、その番組に回す
+api.use("/episodes/*", async (c, next) => {
+  const match = new URL(c.req.url).pathname.match(/^\/api\/episodes\/([^/]+)(\/.*)?$/);
+  const ref = match ? parseEpisodeRef(decodeURIComponent(match[1])) : null;
+  if (!match || !ref) {
+    return next();
+  }
+  const show = await findShow(c.env, ref.showId);
+  if (!show) {
+    return c.json({ error: "Show not found" }, 404);
+  }
+  return forwardToShow(c, show, `/episodes/${encodeURIComponent(ref.episodeId)}${match[2] ?? ""}`);
 });
 
 // もとからある番組の中身

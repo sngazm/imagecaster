@@ -626,6 +626,8 @@ export interface TranscriptionQueueItem {
   // すでに文字起こしがあるか。取り直しかどうかの判断に使う
   // （取り直しの通知を関係者全員に送ると迷惑なので、宛先を絞る）
   isRetranscribe?: boolean;
+  // あとから作った番組のエピソードのときだけ入る。このとき id は「番組ID~エピソードID」
+  show?: { id: string; title: string; websiteUrl: string };
 }
 
 /**
