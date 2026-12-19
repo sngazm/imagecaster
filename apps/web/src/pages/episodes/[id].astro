@@ -1,4 +1,5 @@
 ---
+import { href } from "../../lib/base";
 import Layout from "../../layouts/Layout.astro";
 import { getPublishedEpisodes, getEpisodeBySlug, formatDuration, formatFileSize, processDescription, splitDescriptionAtReferenceLinks, getPodcastIndex, getTranscriptSegments, segmentsToText } from "../../lib/api";
 import { getEpisodeOgImageUrl } from "../../lib/og";
@@ -309,7 +310,7 @@ const audioSrc = episode.audioUrl || episode.sourceAudioUrl || "";
     {(prevEpisode || nextEpisode) && (
       <nav class="grid border-t-[1.5px] border-ink dark:border-ink-dark sm:grid-cols-2 sm:gap-x-14" aria-label="前後のエピソード">
         {prevEpisode ? (
-          <a href={`/episodes/${prevEpisode.id}`} class="group flex flex-col gap-1 border-b border-border py-4 dark:border-border-dark sm:border-b-0">
+          <a href={href(`/episodes/${prevEpisode.id}`)} class="group flex flex-col gap-1 border-b border-border py-4 dark:border-border-dark sm:border-b-0">
             <span class="text-xs text-text-muted dark:text-text-muted-dark">← 前のエピソード</span>
             <span class="line-clamp-2 text-sm font-bold leading-normal transition-colors group-hover:text-accent">{prevEpisode.title}</span>
           </a>
@@ -317,7 +318,7 @@ const audioSrc = episode.audioUrl || episode.sourceAudioUrl || "";
           <div class="hidden sm:block"></div>
         )}
         {nextEpisode && (
-          <a href={`/episodes/${nextEpisode.id}`} class="group flex flex-col gap-1 py-4 sm:items-end sm:text-right">
+          <a href={href(`/episodes/${nextEpisode.id}`)} class="group flex flex-col gap-1 py-4 sm:items-end sm:text-right">
             <span class="text-xs text-text-muted dark:text-text-muted-dark">次のエピソード →</span>
             <span class="line-clamp-2 text-sm font-bold leading-normal transition-colors group-hover:text-accent">{nextEpisode.title}</span>
           </a>

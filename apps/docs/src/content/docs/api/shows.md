@@ -46,6 +46,28 @@ POST /api/shows/lab/episodes/:id/upload-url
 予約公開・フィードの生成・文字起こしの整形・公開サイトの作り直しは、どの番組でも動きます。
 Cron はもとからある番組を先に回し、続いて `shows.json` の番組を順に回します。
 
+## 公開サイト
+
+あとから作った番組は、同じドメインの `/{番組ID}/` の下に出ます。
+
+```
+https://cast.image.club/                 もとからある番組
+https://cast.image.club/feed.xml
+https://cast.image.club/lab/             番組 lab
+https://cast.image.club/lab/feed.xml
+https://cast.image.club/lab/episodes/{slug}
+```
+
+公開サイトのビルド（`apps/web/scripts/build.mjs`）は、もとからある番組を今までどおり根に
+出したあと、R2 の `shows.json` にある番組を 1 つずつ、`SHOW_ID` を入れてビルドし直して
+`dist/{番組ID}/` に置きます。ページの作りは 1 つで、番組ごとにデータの読み先
+（`shows/{番組ID}/`）とリンクの頭（`/{番組ID}`）だけが変わります。検索の索引も番組ごとです。
+
+- あとから作った番組のビルドが失敗しても、もとの番組のサイトは出ます
+- サイトの中へのリンクを足すときは、`/episodes/...` と根から書かずに `lib/base.ts` の
+  `href()` を通します。根のままだと、番組のページからもとの番組へ飛んでしまいます
+- 番組を作った・廃止した・公開したあと、ページが出る（消える）のは次のビルドからです
+
 ---
 
 ## GET /api/shows

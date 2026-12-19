@@ -1,4 +1,5 @@
 ---
+import { href } from "../lib/base";
 import type { PodcastInfo } from "../lib/types";
 
 interface Props {
@@ -8,8 +9,8 @@ interface Props {
 const { podcast } = Astro.props;
 
 // RSS フィードの絶対URLを構築
-const feedPath = "/feed.xml";
-const absoluteFeedUrl = podcast.websiteUrl ? `${podcast.websiteUrl}${feedPath}` : feedPath;
+// websiteUrl は番組の置き場所まで入っている（あとから作った番組なら https://…/{番組ID}）
+const absoluteFeedUrl = podcast.websiteUrl ? `${podcast.websiteUrl}/feed.xml` : href("/feed.xml");
 ---
 
 {/*
