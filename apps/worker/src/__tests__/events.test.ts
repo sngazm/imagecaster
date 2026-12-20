@@ -48,6 +48,12 @@ describe("出来事を積む・拾う・閉じる", () => {
     expect(only.events[0]).toMatchObject({ type: "editing.submitted", ep: 296, status: "open", by: "api" });
   });
 
+  it("切り抜きの CG 待ち（エージェントが積む）を受け取る", async () => {
+    const res = await post({ type: "clip.cg_needed", episodeId: "297", by: "agent", data: { clips: [{ id: "c1" }] } });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as Ev).type).toBe("clip.cg_needed");
+  });
+
   it("知らない種類や壊れた値は断る", async () => {
     expect((await post({ type: "nope" })).status).toBe(400);
     expect((await post({ type: "rx.done", ep: "abc" })).status).toBe(400);

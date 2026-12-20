@@ -24,6 +24,7 @@ export const EVENT_TYPES = [
   "episode.published",
   "clip.approved",
   "clip.post_failed",
+  "clip.cg_needed",
   "discord.command",
 ] as const;
 

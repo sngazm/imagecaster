@@ -40,6 +40,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 3 本選んで下書きを管理画面に置く |
 | `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
+| `clip.cg_needed` | [handlers/cg.md](handlers/cg.md) | 切り抜きの CG を MeltaMacStudio に頼み、届いたら下書きに足す（Mac に届かなければ閉じずに見回りで再挑戦） |
 | `clip.approved` | [handlers/clips.md](handlers/clips.md) | 下書きのとおりに縦・横・正方形を描いて上げる（クラウドで） |
 | `clip.post_failed` | [handlers/clips.md](handlers/clips.md) | 原因を見て、直せるなら直す。無理なら聞く |
 | `episode.audio_uploaded` / `discord.command` | — | まだ担当が無い。`skipped "担当なし"` で閉じる |
