@@ -28,21 +28,23 @@ imagecaster-video の `.claude/skills/clip/SKILL.md`（手順 1〜3 と 5）。�
 3. 区間を **3 本**選ぶ。60〜90 秒、単体で成立するもの（話の落ちがある・言い切っている・前提の説明が要らない）。
    前提（「何が届いたか」など）が欠けるなら、その発言から始める。各区間の理由を一行で書いておく。
 4. 1 本ずつ:
-   1. `uv run clip subs <回> --start <mm:ss> --end <mm:ss> > /tmp/clip/<回>/cN.turns.json` を読み、
+   1. `uv run clip subs <回> --start <mm:ss> --end <mm:ss> --pad 0 > /tmp/clip/<回>/cN.turns.json` を読み、
       字幕の区切りを `/tmp/clip/<回>/cN.subs.json` に書く（SKILL.md の手順 3。1 枚 2 行まで・各行
       `budget_per_row` 以内・句点で切る・語の途中で折らない・**文字は変えない**。誤認識は `of` で申告）。
    2. 画像を決めて `/tmp/clip/<回>/cN.cards.json`（`[{"at": 秒, "word": "…", "image": "https://…"}]`、
       `at` はクリップの頭からの秒）。**話の理解を助ける絵だけ**（何が届いたか・比較・元ネタ）。製品・店・作品は
       写真を入れる。ロゴの繰り返し、字面どおりの絵、別物の機材、無関係な人物、子どもの写真は入れない。
-      画像は公式サイトの `og:image` か Wikipedia / Commons の元画像（サムネイルの URL は 400 になる）を
-      curl で取り、**Read で開いて目で見る**。描くときに取り直すので、URL は https で、そのまま取れるもの。
-      合うものが無ければ入れない（無理に埋めない）。
+      画像は公式サイトの `og:image` を優先して curl で取り、**Read で開いて目で見る**。描くときに取り直すので、
+      URL は https で、そのまま取れるもの。Wikimedia（upload.wikimedia.org）はこのコンテナからだと 429 で
+      断られることが多い（サムネイルの URL は 400）。取れなかったものは使わない。合うものが無ければ入れない
+      （無理に埋めない）。
    3. 見出しを 2 行で決める（番組の概要文のユーモアの調子。固有名は入れる。各行 15 字くらいまで）。
    4. 下書きを作って確かめる:
-      `uv run clip draft <回> --start … --end … --subs-file … --cards-file … --heading "1 行目/2 行目" --out /tmp/clip/<回>/cN.draft.json`
+      `uv run clip draft <回> --start … --end … --pad 0 --subs-file … --cards-file … --heading "1 行目/2 行目" --out /tmp/clip/<回>/cN.draft.json`
       `uv run clip render <回> --draft /tmp/clip/<回>/cN.draft.json --layouts portrait`
       できた動画から数枚（字幕の頭・画像が出ている所・最後）を `ffmpeg -ss` で切り出して見る。
-      SKILL.md の手順 5 の見直し（頭と末尾が文の途中で切れていないか、1 枚に 2 人混ざっていないか、
+      `subs` と `draft` は同じ `--start` / `--end` / `--pad` で呼ぶ（範囲がずれると「元の文字と合いません」で止まる）。
+      幅に入らない行があれば `render` が出すので、区切りを直す。SKILL.md の手順 5 の見直し（頭と末尾が文の途中で切れていないか、1 枚に 2 人混ざっていないか、
       折り方、誤認識、画像の中身、重なり）を通し、だめなら原因の工程に戻る。
    5. 置く: 上の `draft` に `--publish --label "<一覧に出す短い名前>"` を足してもう一度。番号（c1…）は
       空いているものが自動で付く。
