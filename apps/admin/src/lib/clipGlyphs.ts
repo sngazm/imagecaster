@@ -72,7 +72,10 @@ export interface ClipMetrics {
     cardIn: number;
     cardHold: number;
     cardOut: number;
+    /** 末尾の暗転 */
     fade: number;
+    /** 冒頭の暗転。0 ならいきなり始める（2026-12 決定） */
+    fadeIn?: number;
     /** 本編のあとに出す、サムネイルとエピソード名のカードの長さ */
     endCard: number;
     /** CG の出入り。動画が終わったら最後のコマで cgTail 秒止めてから消す */
