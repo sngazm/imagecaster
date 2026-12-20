@@ -37,10 +37,10 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `rx.done` | [handlers/candidates.md](handlers/candidates.md) | 文字起こし → 削除候補 → 管理画面と Discord |
 | `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 粗編集を作って収録フォルダに置く |
 | `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
-| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 文字起こしの通読（いまは記録だけ） |
+| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 3 本選んで下書きを管理画面に置く |
 | `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
-| `clip.approved` | [handlers/clips.md](handlers/clips.md) | 描画を頼む（いまは手元の定期実行が拾うので記録だけ） |
+| `clip.approved` | [handlers/clips.md](handlers/clips.md) | 下書きのとおりに縦・横・正方形を描いて上げる（クラウドで） |
 | `clip.post_failed` | [handlers/clips.md](handlers/clips.md) | 原因を見て、直せるなら直す。無理なら聞く |
 | `episode.audio_uploaded` / `discord.command` | — | まだ担当が無い。`skipped "担当なし"` で閉じる |
 
@@ -59,6 +59,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 - **実行の最後に、自分のスレッドを解決済みにする**（`set_thread_resolved`）。実行のたびにプロジェクトにスレッドができるので、
   やることが無かった実行は何も投稿せず、解決済みにして終わる。作業をした実行も、報告は Discord に出したうえで解決済みにする。
   あずまさんに聞いて返事を待っているときだけ開けておく。
+- 切り抜きの道具（imagecaster-video）はこのコンテナで動く（`ops/bin/setup-video.sh`）。Mac は要らない。
 - Mac が要る作業（RX は Pasokon-M4、CG の描画は MeltaMacStudio）は Remote Control で頼む。
   Mac が寝ていて届かなければ `failed "Mac に届かない"` で閉じ、Discord に一言。次の見回りで拾い直す
   （閉じた出来事は拾われないので、見回りの手順 3 が実際の状態から積み直す）。
