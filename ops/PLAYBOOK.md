@@ -37,7 +37,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `rx.done` | [handlers/candidates.md](handlers/candidates.md) | 文字起こし → 削除候補 → 管理画面と Discord |
 | `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 粗編集を作って収録フォルダに置く |
 | `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
-| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 3 本選んで下書きを管理画面に置く |
+| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 5 本くらい選んで下書きを管理画面に置く |
 | `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
 | `clip.cg_needed` | [handlers/cg.md](handlers/cg.md) | 切り抜きの CG を MeltaMacStudio に頼み、届いたら下書きに足す（Mac に届かなければ閉じずに見回りで再挑戦） |

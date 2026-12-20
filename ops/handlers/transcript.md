@@ -25,7 +25,7 @@ imagecaster-video の `.claude/skills/clip/SKILL.md`（手順 1〜3 と 5）。�
 
 1. `VIDEO=$(ops/bin/setup-video.sh)`。以下 `cd $VIDEO` で `uv run clip …`（`./run.sh` でもよい）。
 2. 通しで読む: `uv run clip lines <回> --start 0:00 --duration 4000 --pad 0`（長い回は 20 分ずつ）。
-3. 区間を **3 本**選ぶ。60〜90 秒、単体で成立するもの（話の落ちがある・言い切っている・前提の説明が要らない）。
+3. 区間を **5 本くらい**選ぶ（2026-12-20 あずまさん「おもろいところは 5 箇所ぐらい」。弱いものを数合わせで入れない）。60〜90 秒、単体で成立するもの（話の落ちがある・言い切っている・前提の説明が要らない）。
    前提（「何が届いたか」など）が欠けるなら、その発言から始める。各区間の理由を一行で書いておく。
 4. 1 本ずつ:
    1. `uv run clip subs <回> --start <mm:ss> --end <mm:ss> --pad 0 > /tmp/clip/<回>/cN.turns.json` を読み、
@@ -57,15 +57,15 @@ imagecaster-video の `.claude/skills/clip/SKILL.md`（手順 1〜3 と 5）。�
 6. Discord の #編集 の回スレッドに 1 件で知らせる（[review.md](review.md) の手順 3 と同じ道具）:
 
    ```
-   #<回> の切り抜きの下書きを 3 本置きました。CG のカットインは Mac で描いていて、できしだい下書きに足します。足し終わったら知らせるので、音と字幕と CG を確かめて OK を出してください（OK のあと縦・横・正方形を描きます）。
+   #<回> の切り抜きの下書きを <本数> 本置きました。CG のカットインは Mac で描いていて、できしだい下書きに足します。足し終わったら知らせるので、音と字幕と CG を確かめて OK を出してください（OK のあと縦・横・正方形を描きます）。
    ・<見出し 1 行> <https://caster.image.club/episodes/<回>/clips/c1>
    ```
 
-7. この出来事（transcription.completed）は `done "下書き c1〜c3、CG は clip.cg_needed へ"` で閉じる。途中で止まったら、どこまで置いたかを書いて `failed`。
+7. この出来事（transcription.completed）は `done "下書き c1〜cN、CG は clip.cg_needed へ"` で閉じる。途中で止まったら、どこまで置いたかを書いて `failed`。
 
 ## 決まりごと（あずまさんの好み）
 
-- 投稿の予定は入れない（OK と投稿日時はあずまさんが管理画面で決める）。Bluesky などへ出すのも言葉があってから。
+- 下書きの段階では投稿の予定は入れない。OK が出たら [clips.md](clips.md) の「投稿の枠」で時刻を入れる。
 - CG のカットインは入れる（2026-12-20「CG あった方がいい」）。描くのは Mac の Blender なので、出来事 `clip.cg_needed` に分けて [cg.md](cg.md) で扱う。
   OK が先に出た切り抜きには後から足さない。
 - 文字起こしの誤字は動画の字幕だけ `of` で直す。目立つものは Discord の知らせに「辞書に回したい」と添える。
