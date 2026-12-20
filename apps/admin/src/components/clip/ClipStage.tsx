@@ -17,6 +17,7 @@ import {
   drawCard,
   drawCg,
   fadeAt,
+  KARAOKE,
   spokenInRows,
   subAt,
   subtitleShiftFor,
@@ -195,7 +196,7 @@ function paint(
       rows: placed.sub.rows,
       layout,
       edge: m.speakers[placed.sub.speaker] ?? m.unknownSpeaker,
-      spoken: spokenInRows(placed, tau),
+      spoken: KARAOKE ? spokenInRows(placed, tau) : Number.MAX_SAFE_INTEGER,
       shift,
       cardBottom: bottom,
       cg: cg?.presence ?? 0,
@@ -204,7 +205,7 @@ function paint(
 
   drawHeading(ctx, m, layout, draft.heading ?? [], number ?? "");
 
-  const fade = fadeAt(timeline, tau, m.timing.fade);
+  const fade = fadeAt(timeline, tau, m.timing.fade, m.timing.fadeIn ?? 0);
   if (fade < 1) {
     ctx.fillStyle = `rgba(0,0,0,${1 - fade})`;
     ctx.fillRect(0, 0, layout.width, layout.height);

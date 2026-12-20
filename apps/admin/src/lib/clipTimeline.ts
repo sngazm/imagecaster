@@ -213,13 +213,15 @@ export function cardAt(
 /** 字幕を下へ避ける量（0〜1）。画像の不透明度にもう一度イージングを掛けて角を取る */
 export const subtitleShiftFor = (state: CardState | null) => (state ? ease(state.alpha) : 0);
 
-/** 冒頭と末尾の暗転（0 = 真っ暗、1 = そのまま） */
-export function fadeAt(tl: Timeline, tau: number, fade: number): number {
-  if (fade <= 0) return 1;
-  if (tau < fade) return ease(tau / fade);
-  if (tau > tl.duration - fade) return ease(Math.max(0, tl.duration - tau) / fade);
+/** 冒頭と末尾の暗転（0 = 真っ暗、1 = そのまま）。冒頭は fadeIn（既定 0 でフェードしない） */
+export function fadeAt(tl: Timeline, tau: number, fade: number, fadeIn = 0): number {
+  if (fadeIn > 0 && tau < fadeIn) return ease(tau / fadeIn);
+  if (fade > 0 && tau > tl.duration - fade) return ease(Math.max(0, tl.duration - tau) / fade);
   return 1;
 }
+
+/** 字幕を読み上げに合わせて塗り変える（カラオケ式）か。2026-12 にやめた。動画側の config.KARAOKE と揃える */
+export const KARAOKE = false;
 
 /**
  * 画像を白い枠に収めた大きさ（出入りの伸び縮みの前）。card_upscale 倍までは拡大する
