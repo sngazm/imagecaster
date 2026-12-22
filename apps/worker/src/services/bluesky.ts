@@ -14,6 +14,7 @@
 import type { Env, EpisodeMeta } from "../types";
 import { getIndex, saveIndex, findEpisodeBySlug, saveEpisodeMeta } from "./r2";
 import { fetchLiveEpisodePage, extractOgImageUrl } from "./episode-page";
+import { flattenPostText } from "./post-text";
 
 /** ページが出ないまま、これだけ経ったら諦める。古い回を後から投稿しないため */
 const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -290,11 +291,13 @@ export async function postEpisodeToBluesky(
     // エピソードURL
     const episodeUrl = `${websiteUrl}/episodes/${meta.slug}`;
 
-    // プレースホルダを置換
-    const postText = meta.blueskyPostText
-      .replace(/\{\{EPISODE_URL\}\}/g, episodeUrl)
-      .replace(/\{\{TITLE\}\}/g, meta.title)
-      .replace(/\{\{AUDIO_URL\}\}/g, meta.audioUrl || "");
+    // プレースホルダを置換し、改行なしの 1 行にする
+    const postText = flattenPostText(
+      meta.blueskyPostText
+        .replace(/\{\{EPISODE_URL\}\}/g, episodeUrl)
+        .replace(/\{\{TITLE\}\}/g, meta.title)
+        .replace(/\{\{AUDIO_URL\}\}/g, meta.audioUrl || "")
+    );
 
     // 投稿
     const result = await createPost(

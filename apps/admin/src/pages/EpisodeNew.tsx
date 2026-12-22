@@ -21,7 +21,7 @@ export default function EpisodeNew() {
   const [audioUrl, setAudioUrl] = useState("");
   const [skipTranscription, setSkipTranscription] = useState(false);
   const [publishAt, setPublishAt] = useState<string>("");
-  const [blueskyPostText, setBlueskyPostText] = useState("{{TITLE}}\n{{EPISODE_URL}}");
+  const [blueskyPostText, setBlueskyPostText] = useState("{{TITLE}} {{EPISODE_URL}}");
   const [blueskyPostEnabled, setBlueskyPostEnabled] = useState(false);
   const [referenceLinks, setReferenceLinks] = useState<ReferenceLink[]>([]);
   const [status, setStatus] = useState<Status>("idle");
