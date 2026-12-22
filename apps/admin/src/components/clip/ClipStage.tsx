@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ClipDraft, ClipLayoutName } from "../../lib/api";
 import {
+  BRAND_FONT_FAMILY,
   GlyphTable,
   SUBTITLE_FONT_FAMILY,
   drawSubtitle,
@@ -36,7 +37,27 @@ import type { PlacedSub, Timeline } from "../../lib/clipTimeline";
 const FONT_HREF =
   "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;800;900&display=swap";
 
+/** 端末に入っている じゅん501（AP 版・A 版）。無い端末では読み込みに失敗し、Noto に落ちる */
+const BRAND_FONT_SRC = [
+  "PJun501ProN-Bold",
+  "Jun501ProN-Bold",
+  "Jun501Pro-Bold",
+  "A P-OTF Jun ProN 501",
+  "A-OTF Jun Pro 501",
+]
+  .map((name) => `local("${name}")`)
+  .join(", ");
+let brandFont: Promise<unknown> | null = null;
+
+function ensureBrandFont() {
+  brandFont ??= new FontFace(BRAND_FONT_FAMILY, BRAND_FONT_SRC, { weight: "100 900" })
+    .load()
+    .then((face) => document.fonts.add(face))
+    .catch(() => {});
+}
+
 function ensureFontStylesheet() {
+  ensureBrandFont();
   if (document.querySelector(`link[href="${FONT_HREF}"]`)) return;
   const link = document.createElement("link");
   link.rel = "stylesheet";
