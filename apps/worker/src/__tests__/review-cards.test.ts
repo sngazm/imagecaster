@@ -118,6 +118,17 @@ describe("確認カード", () => {
     expect(await pendingIds()).toContain(id);
   });
 
+  it("カードが届いたら、見直しの材料が揃ったことを出来事として積む（エージェントが Discord に流す）", async () => {
+    const { id, storageKey } = await createEpisode("Cards Event");
+    await putRawLines(storageKey, LINES);
+    await putCards(id, [CARD]);
+
+    const res = await SELF.fetch(`http://localhost/api/events?type=review.ready&episodeId=${id}`);
+    const { events } = (await res.json()) as { events: Array<{ type: string; by: string; data: unknown }> };
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "review.ready", by: "wsl", data: { received: 1, open: 1 } });
+  });
+
   it("「そのままで正しい」と決めると閉じ、機械が同じことをもう一度聞いてきても開かない", async () => {
     const { id, storageKey } = await createEpisode("Cards Keep");
     await putRawLines(storageKey, LINES);

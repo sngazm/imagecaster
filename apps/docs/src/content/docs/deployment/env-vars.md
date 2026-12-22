@@ -33,11 +33,12 @@ sidebar:
 | 変数名 | 説明 |
 |--------|------|
 | `WEB_DEPLOY_HOOK_URL` | Pages デプロイフック URL（公開時の自動リビルド） |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（ビルド状況表示用） |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（ビルド状況表示用。あとから作った番組のサブドメインの route を足す・消すのにも使うので、ゾーンの Workers Routes の編集権限が要る） |
+| `SHOW_DOMAIN` | あとから作った番組をサブドメインで出すときの親ドメイン（`image.club`）。`wrangler.toml` の `[vars]` にある。無ければ `{WEBSITE_URL}/{番組ID}/` に出す（[番組 API](/api/shows/)） |
 | `PAGES_PROJECT_NAME` | Pages プロジェクト名（ビルド状況表示用） |
 | `BLUESKY_IDENTIFIER` | Bluesky ハンドル（Bluesky 連携用） |
 | `BLUESKY_PASSWORD` | Bluesky アプリパスワード（Bluesky 連携用） |
-| `DISCORD_WEBHOOK_URL` | Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知。URL 自体が鍵） |
+| `DISCORD_WEBHOOK_URL` | Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知、切り抜き動画の投稿。URL 自体が鍵） |
 | `PATREON_WEBHOOK_SECRET` | Patreon の Webhook の secret（Patreon の投稿の告知。署名の検証に使う） |
 | `INSTAGRAM_ACCESS_TOKEN` | Instagram の長期トークン（切り抜きをリールとして出す。60 日で切れる） |
 | `CLIP_SECRETS`（KV） | 更新した Instagram トークンの置き場。無ければ更新しない |
@@ -45,6 +46,12 @@ sidebar:
 | `AGENT_FIRE_TOKEN` | その定期実行専用のトークン（`sk-ant-oat01-…`。claude.ai/code/routines で API の起動口を足して発行。起こすことしかできない） |
 | `SPOTIFY_CLIENT_ID` | Spotify Client ID（Spotify 連携用） |
 | `SPOTIFY_CLIENT_SECRET` | Spotify Client Secret（Spotify 連携用） |
+
+### KV
+
+| バインディング | 説明 |
+|---------------|------|
+| `SHOW_SECRETS` | あとから作った番組ごとの外部連携の鍵（Bluesky・Discord・Instagram）の置き場。`wrangler.toml` の `kv_namespaces` で繋ぐ。無ければ、あとから作った番組は外へ投稿しない（[番組 API](/api/shows/)） |
 
 ### 開発用
 

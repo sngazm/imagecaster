@@ -210,6 +210,23 @@ async function auditEpisode(id) {
       findings.push({ kind: "英単語の断片が並ぶ行", speakers, text });
     }
 
+    // 文の間に挟まった同じ短い句の繰り返し（Whisper のループの残り。#295 の
+    // 「…厳しいんですよね。あああ。あああ。あああ。あああ。ちょっと…」）
+    const inner = text.match(/([ぁ-んァ-ヶー]{1,4}[。、])\1{2,}/);
+    if (inner && !MEANINGFUL_REPEATS.some((w) => inner[0].startsWith(w))) {
+      findings.push({ kind: `文中の繰り返し（${inner[0].slice(0, 12)}）`, speakers, text });
+    }
+
+    // 英語の言い直しの印（Scribe の「長い-- 長い時間」「管理を- して」）
+    if (/[^\x00-\x7f]\s*-{1,2}(\s|$|[^\x00-\x7f])/.test(text)) {
+      findings.push({ kind: "言い直しの印（-- / -）", speakers, text });
+    }
+
+    // 日本語の語の間の空白（「使いどころないな と思って」）
+    if (/[ぁ-んァ-ヶ一-龠ー] [ぁ-んァ-ヶ一-龠ー]/.test(text)) {
+      findings.push({ kind: "日本語の間の空白", speakers, text });
+    }
+
     // 同じ字が並ぶだけの行（「笑 笑 笑 笑」「ふんふんふん。」）
     //
     // 「はい、はい。」「どんどん、」のような普通の言葉と分けるため、
@@ -275,7 +292,18 @@ async function auditEpisode(id) {
 }
 
 const ids = process.argv.slice(2);
-const targets = ids.length ? ids : ["285", "284", "283", "282", "281", "280"];
+/** 公開バケットの一覧から新しい順に n 本。固定の番号だと最新回を見なくなる */
+async function latestIds(n) {
+  const res = await fetch(`${BUCKET}/index.json`);
+  const { episodes } = await res.json();
+  return episodes
+    .map((e) => String(e.id))
+    .filter((id) => /^\d+$/.test(id))
+    .sort((a, b) => Number(b) - Number(a))
+    .slice(0, n);
+}
+
+const targets = ids.length ? ids : await latestIds(6);
 
 const results = [];
 for (const id of targets) {

@@ -1,4 +1,5 @@
 ---
+import { href } from "../lib/base";
 interface Props {
   currentPage: number;
   totalPages: number;
@@ -9,9 +10,9 @@ const { currentPage, totalPages, basePath = "" } = Astro.props;
 
 function getPageUrl(page: number): string {
   if (page === 1) {
-    return basePath || "/";
+    return basePath || href("/");
   }
-  return `${basePath}/page/${page}`;
+  return basePath ? `${basePath}/page/${page}` : href(`/page/${page}`);
 }
 
 // ページ番号の配列を生成（省略記号を含む）

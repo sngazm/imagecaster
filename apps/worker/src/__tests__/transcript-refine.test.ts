@@ -12,6 +12,7 @@ import {
   DEFAULT_FILLER_SETTINGS,
   refine,
   stripLeadingLabels,
+  normalizeRestartMarks,
   DEFAULT_MERGE_OPTIONS,
   DEFAULT_BACKCHANNEL_SETTINGS,
 } from "../services/transcript-refine";
@@ -161,6 +162,19 @@ describe("mergeSegments", () => {
     const result = mergeSegments(segments);
 
     expect(result[0].text).toBe("文字起こしの 話をします");
+  });
+
+  it("句読点を付ける文字起こしなら、日本語同士の切れ目に空白を入れない", () => {
+    // Scribe は息継ぎで行を切る。空白を入れると「ないな と思って」と語の間が割れる
+    const segments = [
+      seg(0, 2, "そうですね、僕も使い始めて、", "あずま"),
+      seg(2, 4, "使いどころないな", "あずま"),
+      seg(4.5, 6, "と思って。", "あずま"),
+    ];
+
+    const result = mergeSegments(segments);
+
+    expect(result[0].text).toBe("そうですね、僕も使い始めて、使いどころないなと思って。");
   });
 
   it("enabled: false なら何も統合しない", () => {
@@ -1387,5 +1401,52 @@ describe("この回かぎりの修正（場所つき）", () => {
       "わー、高度だな。",
     ]);
     expect(episode.applied).toBe(1);
+  });
+});
+
+describe("normalizeRestartMarks", () => {
+  it("文中の言い直しの印を読点にする", () => {
+    const { segments, changed } = normalizeRestartMarks([
+      seg(0, 2, "じっくり長い-- 長い時間かけて", "鉄塔"),
+      seg(2, 4, "全部MCP経由でしか動か--動けません", "あずま"),
+      seg(4, 6, "プロジェクトを- 管理してくれる", "あずま"),
+    ]);
+
+    expect(segments.map((s) => s.text)).toEqual([
+      "じっくり長い、長い時間かけて",
+      "全部MCP経由でしか動か、動けません",
+      "プロジェクトを、管理してくれる",
+    ]);
+    expect(changed).toBe(3);
+  });
+
+  it("行末の言いさしは「…」、行頭の印は落とす", () => {
+    const { segments } = normalizeRestartMarks([
+      seg(0, 2, "それはちょっと-", "あずま"),
+      seg(2, 4, "--そうですね。", "鉄塔"),
+    ]);
+
+    expect(segments.map((s) => s.text)).toEqual(["それはちょっと…", "そうですね。"]);
+  });
+
+  it("日本語の後なら、続きが英字でも読点にする", () => {
+    // 辞書が「BANT」を「番頭」に直すのは印を直した後なので、ここで落とさないと残る
+    const { segments } = normalizeRestartMarks([seg(0, 2, "その番頭、ミット-- BANTとか", "鉄塔")]);
+
+    expect(segments[0].text).toBe("その番頭、ミット、BANTとか");
+  });
+
+  it("読点の後の印は読点を重ねない", () => {
+    const { segments } = normalizeRestartMarks([seg(0, 2, "あの、-- そうです", "あずま")]);
+
+    expect(segments[0].text).toBe("あの、そうです");
+  });
+
+  it("英数字に挟まれたハイフンは触らない", () => {
+    const input = [seg(0, 2, "GPT-4 と T-shirt の話。Claude -- Code", "あずま")];
+    const { segments, changed } = normalizeRestartMarks(input);
+
+    expect(segments[0].text).toBe("GPT-4 と T-shirt の話。Claude -- Code");
+    expect(changed).toBe(0);
   });
 });

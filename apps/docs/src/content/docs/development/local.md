@@ -39,6 +39,12 @@ pnpm dev:web      # http://localhost:4321
 pnpm dev:docs     # http://localhost:4322（このドキュメントサイト）
 ```
 
+あとから作った番組の公開サイトを見るときは、番組 ID を入れて起動します。`/{番組ID}/` の下に出ます。
+
+```bash
+SHOW_ID=lab pnpm dev:web   # http://localhost:4321/lab/
+```
+
 ## ポート一覧
 
 | サービス | ポート |

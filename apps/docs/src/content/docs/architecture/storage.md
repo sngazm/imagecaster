@@ -13,7 +13,11 @@ Imagecaster はデータベースを使わず、すべてのデータを **Cloud
 podcast-bucket/
 ├── index.json              # Podcast 全体のインデックス
 ├── feed.xml                # RSS フィード（生成済み）
-├── templates.json          # 概要欄テンプレート一覧
+├── templates/
+│   └── descriptions.json   # 概要欄テンプレート一覧
+├── shows.json              # あとから作った番組の一覧
+├── shows/
+│   └── {番組ID}/           # あとから作った番組。中は直下と同じ構造（index.json / feed.xml / episodes/ …）
 ├── assets/
 │   └── artwork.jpg         # Podcast カバーアート
 └── episodes/
@@ -47,6 +51,22 @@ podcast-bucket/
 
 メインエージェントに渡す出来事は `events/open/{id}.json`（未処理）と `events/closed/{id}.json`（済み）、
 最後に起こした結果は `events/wake.json` に置きます。詳しくは [出来事 API](/api/events/) を参照してください。
+
+### 番組を増やしたときの置き場所
+
+もとからある番組は直下に置いたまま動かしません。`index.json` も `feed.xml` も `episodes/` も、
+URL は今までどおりです。あとから作る番組は `shows/{番組ID}/` の下に、直下と同じ構造で入ります。
+
+```
+shows.json                          # { "shows": [{ "id": "lab", "title": "ラボ", "createdAt": "…" }] }
+shows/lab/index.json
+shows/lab/feed.xml
+shows/lab/episodes/{storageKey}/…
+```
+
+Worker の処理は番組を意識しません。番組を扱うときは、鍵の頭に `shows/{番組ID}/` を付けて
+読み書きするバケットと、その番組の URL を入れた env を作って渡します（`services/shows.ts` の
+`envForShow`）。詳しくは [番組 API](/api/shows/) を参照してください。
 
 ### 文字起こしの 3 つのファイル
 

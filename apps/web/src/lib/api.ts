@@ -102,7 +102,11 @@ export async function getTranscriptSegments(
   }
 }
 
-const R2_PUBLIC_URL = process.env.R2_PUBLIC_URL || "";
+// あとから作った番組のデータは shows/{番組ID}/ の下に、直下と同じ構造で入っている
+const R2_ROOT_URL = process.env.R2_PUBLIC_URL || "";
+const R2_PUBLIC_URL = process.env.SHOW_ID
+  ? `${R2_ROOT_URL}/shows/${process.env.SHOW_ID}`
+  : R2_ROOT_URL;
 
 // ビルド時キャッシュ（同じデータを何度も取得しないようにする）
 let cachedPodcastIndex: PodcastIndex | null = null;
@@ -357,7 +361,7 @@ export function splitDescriptionAtReferenceLinks(
 
 /**
  * 説明文のプレースホルダーを置換
- * {{TRANSCRIPT_URL}} - 文字起こしページへのリンク
+ * {{TRANSCRIPT_URL}} - 文字起こしへのリンク（エピソードページの文字起こしの見出し）
  * {{EPISODE_URL}} - エピソードページへのリンク
  * {{AUDIO_URL}} - 音声ファイルへのリンク
  * {{REFERENCE_LINKS}} - 参考リンク一覧
@@ -368,8 +372,9 @@ export function processDescription(
   websiteUrl: string
 ): string {
   const episodePageUrl = `${websiteUrl}/episodes/${episode.slug || episode.id}`;
+  // 文字起こしはエピソードページの中にある（/transcript というページはない）
   const transcriptPageUrl = episode.transcriptUrl
-    ? `${episodePageUrl}/transcript`
+    ? `${episodePageUrl}/#transcript`
     : "";
 
   let result = description

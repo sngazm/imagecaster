@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from "./env";
+import { apiPath } from "./show";
 
 const API_BASE = getApiBaseUrl();
 
@@ -6,7 +7,7 @@ async function request<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${apiPath(path)}`, {
     ...options,
     credentials: "include",
     headers: {
@@ -472,10 +473,67 @@ export interface EditingEpisode {
   build?: EditingBuild;
 }
 
+/** 番組。もとからある番組（default）と、あとから作った番組（shows） */
+export interface ShowInfo {
+  id: string;
+  title: string;
+  createdAt: string;
+  websiteUrl: string;
+  feedUrl: string;
+  apiBase: string;
+}
+
+export interface ShowsResponse {
+  default: { title: string; websiteUrl: string; feedUrl: string; apiBase: string };
+  shows: ShowInfo[];
+}
+
+/** 番組ごとに登録できる外部連携の鍵 */
+export type ShowSecretKey =
+  | "BLUESKY_IDENTIFIER"
+  | "BLUESKY_PASSWORD"
+  | "DISCORD_WEBHOOK_URL"
+  | "INSTAGRAM_ACCESS_TOKEN";
+
+export interface ShowSecretsResponse {
+  /** 鍵の置き場があるか。無ければ登録できない */
+  available: boolean;
+  /** 登録してあるかどうか。鍵そのものは返らない（Bluesky のアカウント名だけ value が付く） */
+  secrets: Record<ShowSecretKey, { set: boolean; value?: string }>;
+  warning?: string;
+}
+
 export const editingAudioUrl = (ep: number, name: string) =>
-  `${API_BASE}/api/editing/${ep}/audio/${encodeURIComponent(name)}`;
+  `${API_BASE}${apiPath(`/api/editing/${ep}/audio/${encodeURIComponent(name)}`)}`;
 
 export const api = {
+  /** 番組の一覧 */
+  getShows: () => request<ShowsResponse>("/api/shows"),
+
+  /** 番組を作る。id は公開サイトのパスになり、あとから変えられない */
+  createShow: (id: string, title: string) =>
+    request<ShowInfo & { warning?: string }>("/api/shows", {
+      method: "POST",
+      body: JSON.stringify({ id, title }),
+    }),
+
+  /** 番組の外部連携の鍵が登録してあるか */
+  getShowSecrets: (id: string) => request<ShowSecretsResponse>(`/api/shows/${id}/secrets`),
+
+  /** 鍵を足す・差し替える・外す（null で外す）。送った鍵だけが変わる */
+  updateShowSecrets: (id: string, changes: Partial<Record<ShowSecretKey, string | null>>) =>
+    request<ShowSecretsResponse>(`/api/shows/${id}/secrets`, {
+      method: "PUT",
+      body: JSON.stringify(changes),
+    }),
+
+  /** 番組を廃止する。音声もフィードも消える */
+  deleteShow: (id: string) =>
+    request<{ success: boolean; deletedCount: number }>(
+      `/api/shows/${id}?confirm=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    ),
+
   // Episodes
   getEpisodes: () =>
     request<EpisodesListResponse>("/api/episodes"),
@@ -895,7 +953,7 @@ export const api = {
 
   /** 下書き。下書きの仕組みより前に作られた切り抜きには無い（null） */
   getClipDraft: async (episodeId: string, clipId: string): Promise<ClipDraft | null> => {
-    const res = await fetch(`${API_BASE}/api/episodes/${episodeId}/clips/${clipId}/draft`, {
+    const res = await fetch(`${API_BASE}${apiPath(`/api/episodes/${episodeId}/clips/${clipId}/draft`)}`, {
       credentials: "include",
     });
     if (res.status === 404) return null;
@@ -910,7 +968,8 @@ export const api = {
   saveClipDraft: (
     episodeId: string,
     clipId: string,
-    draft: Pick<ClipDraft, "revision" | "speed" | "spans" | "subs" | "cards">
+    draft: Pick<ClipDraft, "revision" | "speed" | "spans" | "subs" | "cards"> &
+      Partial<Pick<ClipDraft, "heading" | "cgs">>
   ) =>
     request<ClipDraft>(`/api/episodes/${episodeId}/clips/${clipId}/draft`, {
       method: "PUT",
@@ -1173,7 +1232,7 @@ export async function fetchTranscriptSegments(
 
 export type ClipStatus = "draft" | "approved" | "rendered" | "published" | "rejected";
 export type ClipLayoutName = "portrait" | "landscape" | "square";
-export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram";
+export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram" | "discord";
 
 export interface ClipListEntry {
   id: string;
@@ -1284,4 +1343,18 @@ export interface ClipDraft {
   /** pool 全体について、元の音声の順に並ぶ */
   subs: ClipDraftSub[];
   cards: ClipDraftCard[];
+  /** 左上の見出し。2 行まで */
+  heading?: string[];
+  /** CG のカットイン */
+  cgs?: ClipDraftCg[];
+}
+
+/**
+ * CG のカットイン 1 本。その場面を語るセリフの瞬間（at、エピソードの音声上の秒）に出す。
+ * length は動画の秒数で、そのまま出ている時間になる
+ */
+export interface ClipDraftCg {
+  at: number;
+  video: string;
+  length: number;
 }

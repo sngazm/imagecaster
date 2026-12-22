@@ -27,6 +27,9 @@ export interface Env {
   // 更新したトークンの置き場（任意）。Worker は自分の secret を書き換えられず、R2 は公開されて
   // いるので鍵を置けない。これが無ければ更新せず、secret のトークンを切れるまで使う
   CLIP_SECRETS?: KVNamespace;
+  // あとから作った番組ごとの外部連携の鍵の置き場（services/shows.ts）。もとからある番組は
+  // 今までどおり Worker の secret を使う
+  SHOW_SECRETS?: KVNamespace;
   // Cloudflare Pages API（ビルド状況確認用）
   CLOUDFLARE_API_TOKEN?: string;
   PAGES_PROJECT_NAME?: string;
@@ -40,6 +43,33 @@ export interface Env {
   AGENT_FIRE_TOKEN?: string;
   // ローカル開発用
   IS_DEV?: string;
+  // あとから作った番組を扱うときだけ入る（services/shows.ts の envForShow が付ける）。
+  // 設定する環境変数ではない。R2_BUCKET は鍵の頭に R2_KEY_PREFIX を付けて読み書きするが、
+  // Presigned URL は R2 を直に指すので、作るときに自分で頭を付ける
+  SHOW_ID?: string;
+  R2_KEY_PREFIX?: string;
+  // あとから作った番組をサブドメインで出すときの親ドメイン（例: image.club）。
+  // 無ければ {WEBSITE_URL}/{番組ID}/ に出す
+  SHOW_DOMAIN?: string;
+  // サブドメインの route の行き先にする Worker の名前（既定は imagecaster-api）
+  WORKER_NAME?: string;
+}
+
+/**
+ * あとから作った番組。もとからある番組（R2 の直下）はここに載らない
+ */
+export interface ShowEntry {
+  id: string; // 公開サイトのパスと R2 の置き場所（shows/{id}/）になる
+  title: string;
+  createdAt: string;
+  // サブドメインで出す番組のホスト（例: lab.image.club）。無ければ {WEBSITE_URL}/{id}/ に出る。
+  // 公開サイトのビルド（apps/web/scripts/build.mjs）もこれを見て出し方を変える
+  host?: string;
+}
+
+/** shows.json */
+export interface ShowsIndex {
+  shows: ShowEntry[];
 }
 
 /**
@@ -607,6 +637,8 @@ export interface TranscriptionQueueItem {
   // すでに文字起こしがあるか。取り直しかどうかの判断に使う
   // （取り直しの通知を関係者全員に送ると迷惑なので、宛先を絞る）
   isRetranscribe?: boolean;
+  // あとから作った番組のエピソードのときだけ入る。このとき id は「番組ID~エピソードID」
+  show?: { id: string; title: string; websiteUrl: string };
 }
 
 /**
@@ -820,9 +852,9 @@ export type ClipLayoutName = "portrait" | "landscape" | "square";
 
 export const CLIP_LAYOUTS: ClipLayoutName[] = ["portrait", "landscape", "square"];
 
-export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram";
+export type ClipPostTarget = "bluesky" | "x" | "youtube" | "instagram" | "discord";
 
-export const CLIP_POST_TARGETS: ClipPostTarget[] = ["bluesky", "x", "youtube", "instagram"];
+export const CLIP_POST_TARGETS: ClipPostTarget[] = ["bluesky", "x", "youtube", "instagram", "discord"];
 
 /**
  * 人が手で出す投稿先。Worker は触らず、管理画面が動画と本文を並べて、出したら印を付けてもらう。
@@ -996,6 +1028,22 @@ export interface ClipDraft {
   /** pool 全体について、元の音声の順に並ぶ */
   subs: ClipDraftSub[];
   cards: ClipDraftCard[];
+  /** 左上に出す見出し。2 行まで。無ければ回番号のタブだけ出す */
+  heading?: string[];
+  /** CG のカットイン（再現 V） */
+  cgs?: ClipDraftCg[];
+}
+
+/**
+ * CG のカットイン 1 本。その場面を語るセリフの瞬間に、4:3 の動画を白い縁つきで出す
+ */
+export interface ClipDraftCg {
+  /** 出し始める時刻（エピソードの音声上の秒） */
+  at: number;
+  /** 動画の URL */
+  video: string;
+  /** 動画の秒数。そのまま出ている時間になる（いまは 6 秒） */
+  length: number;
 }
 
 export const CLIP_DEFAULT_SPEED = 1.2;

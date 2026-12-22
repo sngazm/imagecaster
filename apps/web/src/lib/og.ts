@@ -4,6 +4,7 @@
  * 画像そのものは `pages/og.jpg.ts` と `pages/og/[id].jpg.ts` がビルド時に描く
  * （描き方は `og-image.ts`）。ここは sharp などを読み込まないので、ページから使える。
  */
+import { href } from "./base";
 import { stripHtml } from "./api";
 import type { Episode, PodcastInfo } from "./types";
 import { OG_DESIGN_VERSION, type OgCard } from "./og-card";
@@ -58,10 +59,10 @@ export function episodeOgCard(episode: Episode, podcast: PodcastInfo): OgCard {
 
 /** 番組全体の OGP 画像の URL */
 export function getPodcastOgImageUrl(podcast: PodcastInfo): string {
-  return `/og.jpg?v=${versionOf(podcastOgCard(podcast))}`;
+  return href(`/og.jpg?v=${versionOf(podcastOgCard(podcast))}`);
 }
 
 /** エピソードの OGP 画像の URL */
 export function getEpisodeOgImageUrl(episode: Episode, podcast: PodcastInfo): string {
-  return `/og/${encodeURIComponent(episode.id)}.jpg?v=${versionOf(episodeOgCard(episode, podcast))}`;
+  return href(`/og/${encodeURIComponent(episode.id)}.jpg?v=${versionOf(episodeOgCard(episode, podcast))}`);
 }

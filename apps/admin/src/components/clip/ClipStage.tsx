@@ -10,7 +10,19 @@ import {
   subtitleTop,
 } from "../../lib/clipGlyphs";
 import type { ClipLayout } from "../../lib/clipGlyphs";
-import { cardAt, drawCard, fadeAt, spokenInRows, subAt, subtitleShiftFor } from "../../lib/clipTimeline";
+import {
+  cardAt,
+  cardBottom,
+  cgAt,
+  drawCard,
+  drawCg,
+  fadeAt,
+  KARAOKE,
+  spokenInRows,
+  subAt,
+  subtitleShiftFor,
+} from "../../lib/clipTimeline";
+import { drawHeading } from "../../lib/clipHeading";
 import type { PlacedSub, Timeline } from "../../lib/clipTimeline";
 
 /**
@@ -22,7 +34,7 @@ import type { PlacedSub, Timeline } from "../../lib/clipTimeline";
  */
 
 const FONT_HREF =
-  "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;800;900&display=swap";
 
 function ensureFontStylesheet() {
   if (document.querySelector(`link[href="${FONT_HREF}"]`)) return;
@@ -50,15 +62,18 @@ interface Props {
   /** いまの再生位置（繋いだあとの秒）を返す。毎フレーム呼ぶ */
   getTime: () => number;
   showGuides: boolean;
+  /** 右端のタブに出す回番号 */
+  number?: string;
 }
 
-export function ClipStage({ draft, timeline, shown, table, layoutName, getTime, showGuides }: Props) {
+export function ClipStage({ draft, timeline, shown, table, layoutName, getTime, showGuides, number }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
+  const videos = useRef(new Map<string, HTMLVideoElement>());
   // 描画ループは 1 本だけ回し、いつも最新の値を読む。値が変わるたびに回し直すと
   // 文字を 1 字打つごとにループが作り直される
-  const latest = useRef({ draft, timeline, shown, table, layoutName, getTime, showGuides });
-  latest.current = { draft, timeline, shown, table, layoutName, getTime, showGuides };
+  const latest = useRef({ draft, timeline, shown, table, layoutName, getTime, showGuides, number });
+  latest.current = { draft, timeline, shown, table, layoutName, getTime, showGuides, number };
 
   useEffect(ensureFontStylesheet, []);
 
@@ -77,6 +92,24 @@ export function ClipStage({ draft, timeline, shown, table, layoutName, getTime, 
       images.current.set(card.image, img);
     }
   }, [draft.cards]);
+
+  useEffect(() => {
+    for (const cg of draft.cgs ?? []) {
+      if (videos.current.has(cg.video)) continue;
+      const v = document.createElement("video");
+      v.crossOrigin = "anonymous";
+      v.muted = true;
+      v.preload = "auto";
+      v.src = cg.video;
+      videos.current.set(cg.video, v);
+    }
+  }, [draft.cgs]);
+
+  // 見出しの字（太字）も先に読む
+  const headingText = (draft.heading ?? []).join("") + "Image Cast#0123456789";
+  useEffect(() => {
+    document.fonts.load(subtitleFont(60, 900), headingText).catch(() => {});
+  }, [headingText]);
 
   useEffect(() => {
     let raf = 0;
@@ -102,7 +135,7 @@ export function ClipStage({ draft, timeline, shown, table, layoutName, getTime, 
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      paint(ctx, layout, latest.current, images.current);
+      paint(ctx, layout, latest.current, images.current, videos.current);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -121,8 +154,9 @@ export function ClipStage({ draft, timeline, shown, table, layoutName, getTime, 
 function paint(
   ctx: CanvasRenderingContext2D,
   layout: ClipLayout,
-  { draft, timeline, shown, table, layoutName, getTime, showGuides }: Props,
-  images: Map<string, HTMLImageElement>
+  { draft, timeline, shown, table, layoutName, getTime, showGuides, number }: Props,
+  images: Map<string, HTMLImageElement>,
+  videos: Map<string, HTMLVideoElement>
 ) {
   const m = table.metrics;
   const tau = getTime();
@@ -134,26 +168,44 @@ function paint(
 
   if (showGuides) paintGuides(ctx, layout, layoutName);
 
+  // 奥から: CG → 画像 → 字幕 → 見出し（動画と同じ順）
+  const cg = cgAt(draft, timeline, tau, m.timing);
+  if (cg) {
+    const video = videos.get(cg.cg.video) ?? null;
+    if (video && Math.abs(video.currentTime - cg.videoTime) > 0.06 && !video.seeking) {
+      video.currentTime = cg.videoTime;
+    }
+    drawCg(ctx, m, layout, cg, video);
+  }
+
   const card = cardAt(draft, timeline, tau, m.timing);
+  let bottom: number | null = null;
   if (card) {
     const img = images.get(card.card.image);
-    if (img?.complete && img.naturalWidth > 0) drawCard(ctx, m, layout, img, card);
+    if (img?.complete && img.naturalWidth > 0) {
+      drawCard(ctx, m, layout, img, card);
+      bottom = cardBottom(layout, img);
+    }
   }
 
   const placed = subAt(shown, tau, m.timing.subHold);
   const shift = subtitleShiftFor(card);
   if (placed) {
-    if (showGuides) paintSubtitleLimit(ctx, layout, placed.sub.rows.length, shift);
+    if (showGuides) paintSubtitleLimit(ctx, layout, placed.sub.rows.length, shift, bottom, cg?.presence ?? 0);
     drawSubtitle(ctx, table, {
       rows: placed.sub.rows,
       layout,
       edge: m.speakers[placed.sub.speaker] ?? m.unknownSpeaker,
-      spoken: spokenInRows(placed, tau),
+      spoken: KARAOKE ? spokenInRows(placed, tau) : Number.MAX_SAFE_INTEGER,
       shift,
+      cardBottom: bottom,
+      cg: cg?.presence ?? 0,
     });
   }
 
-  const fade = fadeAt(timeline, tau, m.timing.fade);
+  drawHeading(ctx, m, layout, draft.heading ?? [], number ?? "");
+
+  const fade = fadeAt(timeline, tau, m.timing.fade, m.timing.fadeIn ?? 0);
   if (fade < 1) {
     ctx.fillStyle = `rgba(0,0,0,${1 - fade})`;
     ctx.fillRect(0, 0, layout.width, layout.height);
@@ -177,13 +229,9 @@ function paintGuides(ctx: CanvasRenderingContext2D, layout: ClipLayout, name: Cl
 
   // 画像カードが入る枠
   ctx.strokeStyle = GUIDE;
-  ctx.strokeRect(
-    layout.card_cx - layout.card_w / 2,
-    layout.card_cy - layout.card_h / 2,
-    layout.card_w,
-    layout.card_h
-  );
-  label(ctx, "画像", layout.card_cx - layout.card_w / 2 + 10, layout.card_cy - layout.card_h / 2 + 8, GUIDE);
+  const cardTop = layout.card_top || layout.card_cy - layout.card_h / 2;
+  ctx.strokeRect(layout.card_cx - layout.card_w / 2, cardTop, layout.card_w, layout.card_h);
+  label(ctx, "画像", layout.card_cx - layout.card_w / 2 + 10, cardTop + 8, GUIDE);
 
   // 人物。大きさは面積で揃えてあるので形は回ごとに違う。ここでは同じ面積の正方形を
   // 足元から立てて、だいたいの場所を示す
@@ -221,10 +269,12 @@ function paintSubtitleLimit(
   ctx: CanvasRenderingContext2D,
   layout: ClipLayout,
   rowCount: number,
-  shift: number
+  shift: number,
+  cardBottom: number | null,
+  cg: number
 ) {
   const box = subtitleBox(layout, rowCount);
-  const top = subtitleTop(layout, rowCount, shift);
+  const top = subtitleTop(layout, rowCount, shift, cardBottom, cg);
   const x0 = (layout.width - layout.sub_max_w) / 2;
   ctx.save();
   ctx.lineWidth = 2;

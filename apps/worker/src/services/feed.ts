@@ -61,8 +61,37 @@ function escapeXml(text: string): string {
 }
 
 /**
+ * 公開サイトで文字起こしが読める場所（エピソードページの文字起こしの見出し）。
+ * 文字起こしがない回は空文字
+ */
+function getTranscriptPageUrl(episode: EpisodeMeta, websiteUrl: string): string {
+  if (!episode.transcriptUrl) return "";
+  return `${websiteUrl}/episodes/${episode.slug || episode.id}/#transcript`;
+}
+
+/**
+ * 概要欄に「この回の文字起こしはこちら」のリンクを足す。
+ * 番組の決まり文句（■参考リンク・■プロフィールなどの見出し）より前、その回の紹介文のすぐ後に置く。
+ * 見出しがなければ末尾。文字起こしがない回と、説明文に {{TRANSCRIPT_URL}} を自分で書いた回は足さない
+ */
+export function addTranscriptLink(
+  description: string,
+  episode: EpisodeMeta,
+  websiteUrl: string
+): string {
+  const url = getTranscriptPageUrl(episode, websiteUrl);
+  if (!url || description.includes("{{TRANSCRIPT_URL}}")) return description;
+
+  const escaped = escapeXml(url);
+  const block = `<p>この回の文字起こしはこちら<br><a href="${escaped}">${escaped}</a></p>`;
+  const heading = description.search(/<p>\s*<strong>\s*■/);
+  if (heading < 0) return description + block;
+  return description.slice(0, heading) + block + description.slice(heading);
+}
+
+/**
  * プレースホルダータグを置換
- * {{TRANSCRIPT_URL}} - 文字起こしページへのリンク
+ * {{TRANSCRIPT_URL}} - 文字起こしへのリンク（エピソードページの文字起こしの見出し）
  * {{EPISODE_URL}} - エピソードページへのリンク
  * {{AUDIO_URL}} - 音声ファイルへのリンク
  * {{REFERENCE_LINKS}} - 参考リンク一覧
@@ -72,9 +101,7 @@ function replacePlaceholders(
   episode: EpisodeMeta,
   websiteUrl: string
 ): string {
-  const transcriptPageUrl = episode.transcriptUrl
-    ? `${websiteUrl}/episodes/${episode.slug || episode.id}/transcript`
-    : "";
+  const transcriptPageUrl = getTranscriptPageUrl(episode, websiteUrl);
   const episodePageUrl = `${websiteUrl}/episodes/${episode.slug || episode.id}`;
   const audioUrl = episode.audioUrl || episode.sourceAudioUrl || "";
 
@@ -125,7 +152,7 @@ function generateEpisodeItem(episode: EpisodeMeta, websiteUrl: string, analytics
 
   // プレースホルダーを置換した説明文
   const processedDescription = replacePlaceholders(
-    episode.description,
+    addTranscriptLink(episode.description, episode, websiteUrl),
     episode,
     websiteUrl
   );

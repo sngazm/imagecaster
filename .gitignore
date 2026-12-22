@@ -37,3 +37,4 @@ pnpm-debug.log*
 
 # Test coverage
 coverage/
+dist-shows/

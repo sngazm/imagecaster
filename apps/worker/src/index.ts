@@ -1,7 +1,7 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import type { Env, EpisodeMeta } from "./types";
+import type { Env, EpisodeMeta, ShowEntry } from "./types";
 import { episodes } from "./routes/episodes";
 import { upload } from "./routes/upload";
 import { settings } from "./routes/settings";
@@ -17,9 +17,12 @@ import { clips, pendingClips } from "./routes/clips";
 import { handleClipPosts, registerPoster } from "./services/clip-posts";
 import { postClipToBluesky } from "./services/clip-post-bluesky";
 import { postClipToInstagram } from "./services/clip-post-instagram";
+import { postClipToDiscord } from "./services/clip-post-discord";
 import { reviewCards, pendingReviewCards } from "./routes/review-cards";
 import { editing } from "./routes/editing";
 import { events } from "./routes/events";
+import { shows } from "./routes/shows";
+import { findShow, getShows, loadShowEnv, parseEpisodeRef } from "./services/shows";
 import { recordEvent } from "./services/events";
 import { getIndex, saveIndex, findEpisodeBySlug, saveEpisodeMeta, syncPublishedIndex } from "./services/r2";
 import { regenerateFeed } from "./services/feed";
@@ -27,11 +30,13 @@ import { queueBlueskyPost, handleBlueskyPosts } from "./services/bluesky";
 import { queueDiscordAnnouncement, handleDiscordAnnouncements } from "./services/discord";
 import { handlePatreonWebhook } from "./services/patreon";
 import { triggerWebRebuild } from "./services/deploy";
+import { handleShowHost } from "./services/showDomains";
 import { refineAndSave } from "./services/transcript-refine";
 
 // 切り抜きの投稿先のうち、Worker から出すもの
 registerPoster("bluesky", postClipToBluesky);
 registerPoster("instagram", postClipToInstagram);
+registerPoster("discord", postClipToDiscord);
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -168,60 +173,69 @@ api.use("*", async (c, next) => {
   await next();
 });
 
+/**
+ * 番組 1 つぶんの API
+ *
+ * もとからある番組には `/api/...` で、あとから作った番組には `/api/shows/:show/...` で、
+ * 同じものを出す。あとから作った番組のときは、置き場所と URL をその番組のものにした env を
+ * 渡して呼ぶ（envForShow）。認証はどちらも外側の api で済んでいる。
+ */
+const routes = new Hono<{ Bindings: Env }>();
+
 // エピソード関連のルートをマウント
-api.route("/episodes", episodes);
+routes.route("/episodes", episodes);
 
 // アップロード関連のルートをマウント（/api/episodes/:id/upload-* の形式）
-api.route("/episodes", upload);
+routes.route("/episodes", upload);
 
 // 設定関連のルートをマウント
-api.route("/settings", settings);
+routes.route("/settings", settings);
 
 // テンプレート関連のルートをマウント
-api.route("/templates", templates);
+routes.route("/templates", templates);
 
 // インポート関連のルートをマウント
-api.route("/import", importRoutes);
+routes.route("/import", importRoutes);
 
 // デプロイ状況確認のルートをマウント
-api.route("/deployments", deployments);
+routes.route("/deployments", deployments);
 
 // Podcast 全体管理のルートをマウント
-api.route("/podcast", podcast);
+routes.route("/podcast", podcast);
 
 // バックアップ（エクスポート/インポート）のルートをマウント
-api.route("/backup", backup);
+routes.route("/backup", backup);
 
 // Spotify 関連のルートをマウント
-api.route("/spotify", spotify);
+routes.route("/spotify", spotify);
 
 // デバッグ用のルートをマウント
-api.route("/debug", debug);
+routes.route("/debug", debug);
 
 // 文字起こしキュー用のルートをマウント
-api.route("/transcription", transcriptionQueue);
+routes.route("/transcription", transcriptionQueue);
 
 // 文字起こしエピソード関連のルートをマウント（/api/episodes/:id/* の形式）
-api.route("/episodes", transcriptionEpisodes);
+routes.route("/episodes", transcriptionEpisodes);
 
 // 確認カード（人が音声を聞いて決める箇所）
-api.route("/episodes", reviewCards);
-api.route("/review-cards", pendingReviewCards);
+routes.route("/episodes", reviewCards);
+routes.route("/review-cards", pendingReviewCards);
 
 // 編集の削除候補（粗編集の前の取捨選択）
-api.route("/editing", editing);
+routes.route("/editing", editing);
 
 // 出来事（メインエージェントを起こす）
-api.route("/events", events);
+routes.route("/events", events);
 
 // 切り抜き動画のルートをマウント（/api/episodes/:id/clips/* の形式）
-api.route("/episodes", clips);
+routes.route("/episodes", clips);
 
 // 未処理の指示を手元が拾うためのルート
-api.route("/clips", pendingClips);
+routes.route("/clips", pendingClips);
 
 // URLからタイトルを取得（microlink.io API経由）
-api.post("/fetch-link-title", async (c) => {
+routes.post("/fetch-link-title", async (c) => {
   const body = await c.req.json<{ url: string }>();
 
   if (!body.url) {
@@ -260,6 +274,55 @@ api.post("/fetch-link-title", async (c) => {
     return c.json({ error: "Failed to fetch title" }, 500);
   }
 });
+
+routes.notFound((c) => c.json({ error: "Not Found" }, 404));
+routes.onError((err, c) => {
+  console.error("Error:", err);
+  return c.json({ error: "Internal Server Error" }, 500);
+});
+
+// 番組の一覧・作る・廃止する
+api.route("/shows", shows);
+
+/** 番組用の env で、番組 1 つぶんの API（routes）を呼ぶ */
+async function forwardToShow(c: Context<{ Bindings: Env }>, show: ShowEntry, pathname: string) {
+  const url = new URL(c.req.url);
+  url.pathname = pathname || "/";
+
+  let ctx: ExecutionContext | undefined;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    ctx = undefined;
+  }
+  return routes.fetch(new Request(url, c.req.raw), await loadShowEnv(c.env, show), ctx);
+}
+
+// あとから作った番組の中身
+api.all("/shows/:show/*", async (c) => {
+  const show = await findShow(c.env, c.req.param("show"));
+  if (!show) {
+    return c.json({ error: "Show not found" }, 404);
+  }
+  return forwardToShow(c, show, new URL(c.req.url).pathname.replace(/^\/api\/shows\/[^/]+/, ""));
+});
+
+// 番組をまたいだエピソードの名前（番組ID~エピソードID）で来たものを、その番組に回す
+api.use("/episodes/*", async (c, next) => {
+  const match = new URL(c.req.url).pathname.match(/^\/api\/episodes\/([^/]+)(\/.*)?$/);
+  const ref = match ? parseEpisodeRef(decodeURIComponent(match[1])) : null;
+  if (!match || !ref) {
+    return next();
+  }
+  const show = await findShow(c.env, ref.showId);
+  if (!show) {
+    return c.json({ error: "Show not found" }, 404);
+  }
+  return forwardToShow(c, show, `/episodes/${encodeURIComponent(ref.episodeId)}${match[2] ?? ""}`);
+});
+
+// もとからある番組の中身
+api.route("/", routes);
 
 // API ルートをマウント
 app.route("/api", api);
@@ -435,9 +498,67 @@ async function handleDirtyFeed(env: Env): Promise<void> {
   console.log("[Cron] Feed regenerated from feedDirty flag");
 }
 
+/**
+ * Cron 処理: 番組 1 つぶん
+ *
+ * どれかが失敗しても、ほかは独立して試みる。
+ */
+async function runScheduledTasks(env: Env): Promise<void> {
+  const tasks: Array<[string, (env: Env) => Promise<void>]> = [
+    // 予約公開
+    ["Scheduled publish", handleScheduledPublish],
+    // フィードの作り直し
+    ["Feed regeneration", handleDirtyFeed],
+    // 文字起こしの整形やり直し
+    ["Transcript reprocess", handleTranscriptReprocess],
+    // 確認カードで直した分を公開サイトに反映する
+    ["Web rebuild", handlePendingWebRebuild],
+    // 公開サイトにページが出たエピソードを Bluesky に投稿する
+    ["Bluesky posts", handleBlueskyPosts],
+    // 公開サイトにページが出たエピソードを Discord に告知する
+    ["Discord announcements", handleDiscordAnnouncements],
+    // 描き終わった切り抜きを、予定の時刻に投稿する
+    ["Clip posts", (e) => handleClipPosts(e)],
+  ];
+
+  const label = env.SHOW_ID ? `[Cron:${env.SHOW_ID}]` : "[Cron]";
+  for (const [name, task] of tasks) {
+    try {
+      await task(env);
+    } catch (err) {
+      console.error(`${label} ${name} error:`, err);
+    }
+  }
+}
+
+/**
+ * Cron 処理: もとからある番組、続いてあとから作った番組を順に回す
+ *
+ * 先に回すのはもとからある番組。あとから作った番組で何が起きても、そちらは済んでいる。
+ */
+export async function runAllShows(env: Env): Promise<void> {
+  await runScheduledTasks(env);
+
+  let list: Awaited<ReturnType<typeof getShows>>;
+  try {
+    list = await getShows(env);
+  } catch (err) {
+    console.error("[Cron] 番組の一覧を読めなかった:", err);
+    return;
+  }
+  for (const show of list.shows) {
+    await runScheduledTasks(await loadShowEnv(env, show));
+  }
+}
+
 // Worker エクスポート
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // あとから作った番組のサブドメインに来たものは、その番組のページへ渡す
+    const showPage = await handleShowHost(request, env);
+    if (showPage) return showPage;
+    return app.fetch(request, env, ctx);
+  },
 
   async scheduled(
     _event: ScheduledEvent,
@@ -445,49 +566,7 @@ export default {
     _ctx: ExecutionContext
   ): Promise<void> {
     console.log("Running scheduled task...");
-    try {
-      console.log("[Cron] Starting handleScheduledPublish...");
-      await handleScheduledPublish(env);
-      console.log("[Cron] handleScheduledPublish done");
-    } catch (err) {
-      console.error("[Cron] Error:", err);
-    }
-    // 予約公開が失敗してもフィード再生成は独立して試みる
-    try {
-      await handleDirtyFeed(env);
-    } catch (err) {
-      console.error("[Cron] Feed regeneration error:", err);
-    }
-    // 文字起こしの整形やり直しも独立して試みる
-    try {
-      await handleTranscriptReprocess(env);
-    } catch (err) {
-      console.error("[Cron] Transcript reprocess error:", err);
-    }
-    // 確認カードで直した分を公開サイトに反映する
-    try {
-      await handlePendingWebRebuild(env);
-    } catch (err) {
-      console.error("[Cron] Web rebuild error:", err);
-    }
-    // 公開サイトにページが出たエピソードを Bluesky に投稿する
-    try {
-      await handleBlueskyPosts(env);
-    } catch (err) {
-      console.error("[Cron] Bluesky posts error:", err);
-    }
-    // 公開サイトにページが出たエピソードを Discord に告知する
-    try {
-      await handleDiscordAnnouncements(env);
-    } catch (err) {
-      console.error("[Cron] Discord announcements error:", err);
-    }
-    // 描き終わった切り抜きを、予定の時刻に投稿する
-    try {
-      await handleClipPosts(env);
-    } catch (err) {
-      console.error("[Cron] Clip posts error:", err);
-    }
+    await runAllShows(env);
     console.log("[Cron] Scheduled task complete");
   },
 };

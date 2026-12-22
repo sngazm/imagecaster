@@ -21,9 +21,10 @@ export const CLIP_POST_LABEL: Record<ClipPostTarget, string> = {
   bluesky: "Bluesky",
   youtube: "YouTube Shorts",
   instagram: "Instagram",
+  discord: "Discord",
 };
 
-export const CLIP_POST_TARGETS: ClipPostTarget[] = ["x", "bluesky", "youtube", "instagram"];
+export const CLIP_POST_TARGETS: ClipPostTarget[] = ["x", "bluesky", "youtube", "instagram", "discord"];
 
 /**
  * 人が手で出す投稿先。Worker の CLIP_MANUAL_TARGETS と揃える。

@@ -78,13 +78,15 @@ pnpm test
   - `settings.test.ts` - 設定管理
   - `templates.test.ts` - テンプレートCRUD
   - `import.test.ts` - RSSインポート、デプロイ状況
-  - `clip-posts.test.ts` / `clip-post-bluesky.test.ts` / `clip-post-instagram.test.ts` - 切り抜きの投稿（骨組み・手で出す投稿先・Bluesky・Instagram）
+  - `clip-posts.test.ts` / `clip-post-bluesky.test.ts` / `clip-post-instagram.test.ts` / `clip-post-discord.test.ts` - 切り抜きの投稿（骨組み・手で出す投稿先・Bluesky・Instagram・Discord）
   - `bluesky.test.ts` - エピソードの Bluesky への投稿（ページが出てから、OGP 画像を付けて出す）
   - `post-text.test.ts` - 投稿文を改行なしの 1 行にする
   - `discord.test.ts` / `patreon.test.ts` - Discord への告知（新着エピソード・Patreon の投稿）
   - `review-cards.test.ts` - 確認カード（受け取り、決める、取り消す、取り直しで戻ってくる）
   - `editing.test.ts` - 編集の削除候補（置き場所の token、決める、置き直しで結果が残る、音声の Range）
   - `events.test.ts` - 出来事（積む・取りかかる・閉じる、エージェントを起こす）
+  - `shows.test.ts` - 番組（作る・廃止する、番組ごとに置き場所が分かれる、Cron が全番組を回す）
+  - `show-domains.test.ts` - 番組をサブドメインで出す（route を足す・消す、来た要求を番組のページへ渡す）
 
 ### 新機能追加時
 
@@ -191,7 +193,9 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | GET | /api/clips/pending | 描画待ちのもの（手元が拾う） |
 
 ※ 描画は Worker ではできない（ffmpeg も素材も手元）。動画にする前に管理画面で音声と字幕を
-確かめて直し、OK が出たものだけを手元の道具（imagecaster-video）が縦・横・正方形で描く。
+確かめて直し、OK が出たものだけを imagecaster-video が縦・横・正方形で描く。最新回の文字起こしが
+済むとメインエージェントが下書きを 3 本置き（`ops/handlers/transcript.md`）、CG のカットインは MeltaMacStudio の Blender に頼んで届きしだい下書きに足し（`ops/handlers/cg.md`）、OK が出ると同じエージェントが
+クラウドで描いて上げる（`ops/handlers/clips.md`）。
 字幕はプレビューと動画で同じ座標に出す（`clipGlyphs.ts` ⇔ 向こうの `glyphs.py`。変えたら
 向こうの `scripts/glyph-parity.py` を通す）。詳細は `docs/clip-viewer-spec.md`
 
@@ -236,6 +240,27 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 
 ※ Web は「何が起きたか」を積んで起こすだけ。何をするかはエージェントが `ops/PLAYBOOK.md` を見て決める。
 予約公開・予約投稿のような時刻どおりの機械的な約束だけは Worker に残す。詳細は `apps/docs/.../features/main-agent.md`
+
+### Shows（番組を増やす）
+| Method | Path | 説明 |
+|--------|------|------|
+| GET | /api/shows | もとからある番組と、あとから作った番組の一覧 |
+| POST | /api/shows | 番組を作る（id は公開サイトのサブドメイン `{id}.image.club` になる） |
+| GET | /api/shows/:show | 番組 1 つ |
+| DELETE | /api/shows/:show?confirm={id} | 番組を廃止する（置き場所ごと消す） |
+| GET/PUT | /api/shows/:show/secrets | 番組ごとの外部連携の鍵（KV の SHOW_SECRETS。値は返さない） |
+| * | /api/shows/:show/... | その番組の API。`/api/...` と同じものが出る |
+| * | /api/episodes/{show}~{id}/... | 番組をまたいだ名前でエピソードを指す（文字起こしマシン用） |
+| GET | /api/transcription/queue?shows=1 | 文字起こし待ちを全番組ぶん（番組のぶんは id が `{show}~{id}`） |
+
+※ もとからある番組（Image Cast）は R2 の直下・`/api/...` のまま動かさない。あとから作る番組だけ
+`shows/{id}/` に置く。処理の側は番組を意識せず、`services/shows.ts` の `envForShow` が作る env
+（鍵の頭に `shows/{id}/` を付けるバケットと番組の URL）を受け取る。**R2 の鍵や URL を足すときは
+`env.R2_BUCKET` / `env.R2_PUBLIC_URL` / `env.WEBSITE_URL` を通すこと**（Presigned URL を自分で組む
+ときは `env.R2_KEY_PREFIX` を付ける）。あとから作った番組には Worker の secret を渡さない。外への投稿（Bluesky・Discord・
+Instagram）は番組ごとに登録した鍵があるものだけ出し、Patreon と出来事は止めている。公開サイトは
+`{id}.image.club`。番組を作ると、そのホストだけを Worker に向ける route を API で足し、Worker が
+Pages の `/_shows/{id}/` へ渡す（`services/showDomains.ts`、`SHOW_DOMAIN`）。詳細は `apps/docs/.../api/shows.md`
 
 ### Settings
 | Method | Path | 説明 |
@@ -318,7 +343,9 @@ podcast-bucket/
 │   ├── open/{id}.json      # メインエージェントの未処理の出来事
 │   ├── closed/{id}.json    # 済んだ出来事（結果つき）
 │   └── wake.json           # 最後に起こした結果
-├── templates.json          # テンプレート一覧
+├── templates/descriptions.json # テンプレート一覧
+├── shows.json              # あとから作った番組の一覧
+├── shows/{id}/             # あとから作った番組（中は直下と同じ構造）
 ├── index.json              # エピソード一覧 + Podcast設定
 ├── feed.xml                # RSSフィード
 └── assets/
@@ -342,10 +369,11 @@ podcast-bucket/
 - `R2_SECRET_ACCESS_KEY` - R2 APIシークレット
 - `BLUESKY_IDENTIFIER` - Blueskyアカウント
 - `BLUESKY_PASSWORD` - Blueskyアプリパスワード
-- `DISCORD_WEBHOOK_URL` - Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知）
+- `DISCORD_WEBHOOK_URL` - Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知、切り抜き動画の投稿）
 - `PATREON_WEBHOOK_SECRET` - Patreon の Webhook の secret（署名の検証）
 - `INSTAGRAM_ACCESS_TOKEN` - Instagram の長期トークン（切り抜きのリール投稿。60 日で切れる）
 - `CLOUDFLARE_API_TOKEN` - CF API トークン
+- `SHOW_DOMAIN` - あとから作った番組をサブドメインで出すときの親ドメイン（wrangler.toml の `[vars]`）
 - `AGENT_FIRE_URL` / `AGENT_FIRE_TOKEN` - メインエージェント（定期実行）を起こす入口と専用トークン（無ければ見回りだけ）
 
 ### Admin
