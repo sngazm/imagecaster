@@ -265,126 +265,50 @@ export interface DrawSubtitleOptions {
 }
 
 /**
- * 外とつながっていない透明なところ（字の中の穴、字と字・行と行に囲まれた隙間）を、grow px
- * 広げて返す。動画を描く側の _holes（render.py）と同じ
+ * 字幕 1 枚を、レイアウトの原寸の座標で描く。縮めて見せるときは呼ぶ側が
+ * ctx.scale を掛けておく。
  */
-export function holes(alpha: Uint8Array, w: number, h: number, grow: number): Uint8Array {
-  const outside = new Uint8Array(w * h);
-  const stack: number[] = [];
-  const visit = (x: number, y: number) => {
-    const i = y * w + x;
-    if (alpha[i] < 128 && !outside[i]) {
-      outside[i] = 1;
-      stack.push(i);
-    }
-  };
-  for (let x = 0; x < w; x++) (visit(x, 0), visit(x, h - 1));
-  for (let y = 0; y < h; y++) (visit(0, y), visit(w - 1, y));
-  while (stack.length > 0) {
-    const i = stack.pop() as number;
-    const x = i % w;
-    const y = (i - x) / w;
-    if (x > 0) visit(x - 1, y);
-    if (x < w - 1) visit(x + 1, y);
-    if (y > 0) visit(x, y - 1);
-    if (y < h - 1) visit(x, y + 1);
-  }
-  const out = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      if (alpha[i] >= 128 || outside[i]) continue;
-      const x1 = Math.min(w - 1, x + grow);
-      const y1 = Math.min(h - 1, y + grow);
-      for (let yy = Math.max(0, y - grow); yy <= y1; yy++) {
-        out.fill(255, yy * w + Math.max(0, x - grow), yy * w + x1 + 1);
-      }
-    }
-  }
-  return out;
-}
-
-const lighter = (a: Uint8Array, b: Uint8Array) => a.map((v, i) => Math.max(v, b[i]));
-
-/** 描いた字幕。1 コマごとに穴を探し直さないように取っておく */
-const drawn = new Map<string, HTMLCanvasElement>();
-
-/** 端末のフォントが使えるようになったときなど、描き直させたいときに呼ぶ */
-export function clearSubtitleCache(): void {
-  drawn.clear();
-}
-
-/** 字幕 1 枚を、箱の大きさの透明な絵にする */
-function renderSubtitle(
+export function drawSubtitle(
+  ctx: CanvasRenderingContext2D,
   table: GlyphTable,
-  rows: string[],
-  layout: ClipLayout,
-  edge: Rgb,
-  spoken: number
-): HTMLCanvasElement {
-  const key = JSON.stringify([rows, layout.width, layout.height, edge, spoken]);
-  const hit = drawn.get(key);
-  if (hit) return hit;
-
+  { rows, layout, edge, spoken, shift = 0, cardBottom = null, cg = 0 }: DrawSubtitleOptions,
+): void {
   const m = table.metrics;
   const box = subtitleBox(layout, rows.length);
+  const top = subtitleTop(layout, rows.length, shift, cardBottom, cg);
   const size = layout.sub_size;
-  const make = () => {
-    const c = document.createElement("canvas");
-    c.width = box.width;
-    c.height = box.height;
-    const ctx = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
-    ctx.textBaseline = "alphabetic";
-    ctx.textAlign = "left";
-    ctx.fontKerning = "none";
-    ctx.lineJoin = "round";
-    return { c, ctx };
-  };
-  const setFont = (ctx: CanvasRenderingContext2D, g: string) => {
+
+  ctx.save();
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.fontKerning = "none";
+  ctx.lineJoin = "round";
+
+  const setFont = (g: string) => {
     ctx.font = subtitleFont((size * table.scale(g)) / m.units, 700);
   };
+
   const placed = rows.map((row, r) => ({
-    base: box.pad + r * box.rowH + (m.ascent * size) / m.units,
+    base: top + box.pad + r * box.rowH + (m.ascent * size) / m.units,
     glyphs: table.place(row, size, box.width),
   }));
 
-  const stroked = (row: (typeof placed)[number], width: number): Uint8Array => {
-    const { ctx } = make();
-    ctx.lineWidth = width * 2;
-    for (const [g, x] of row.glyphs) {
-      setFont(ctx, g);
-      ctx.strokeText(g, x, row.base);
-      ctx.fillText(g, x, row.base);
-    }
-    const { data } = ctx.getImageData(0, 0, box.width, box.height);
-    return Uint8Array.from({ length: box.width * box.height }, (_, i) => data[i * 4 + 3]);
-  };
-
   // 外の白い細線 → 話者色のフチ → 本体の順に、全部の字のぶんを置いてから次へ移る。
-  // 1 字ずつ交互に描くと、隣の字のフチが手前の字の本体に乗る。字の中の穴も、隣の字とで
-  // 囲まれた隙間も、背景や白い線が覗かないように話者の色で埋める。行ごとに探すのは、
-  // 行と行のあいだまで塗ると、つながった所だけ色の塊になるため
-  let outers = new Uint8Array(box.width * box.height);
-  let inners = new Uint8Array(box.width * box.height);
-  for (const row of placed) {
-    const outer = stroked(row, layout.sub_stroke + layout.sub_outline);
-    const gaps = holes(outer, box.width, box.height, layout.sub_outline + 2);
-    let inner = lighter(stroked(row, layout.sub_stroke), gaps);
-    inner = lighter(inner, holes(inner, box.width, box.height, 2));
-    outers = lighter(lighter(outers, outer), gaps);
-    inners = lighter(inners, inner);
-  }
-
-  const { c, ctx } = make();
-  for (const [mask, color] of [
-    [outers, m.text],
-    [inners, edge],
-  ] as [Uint8Array, Rgb][]) {
-    const layer = make();
-    const img = layer.ctx.createImageData(box.width, box.height);
-    mask.forEach((a, i) => img.data.set([color[0], color[1], color[2], a], i * 4));
-    layer.ctx.putImageData(img, 0, 0);
-    ctx.drawImage(layer.c, 0, 0);
+  // 1 字ずつ交互に描くと、隣の字のフチが手前の字の本体に乗る
+  const layers: [number, string][] = [
+    [layout.sub_stroke + layout.sub_outline, rgb(m.text)],
+    [layout.sub_stroke, rgb(edge)],
+  ];
+  for (const [width, color] of layers) {
+    ctx.lineWidth = width * 2;
+    ctx.strokeStyle = ctx.fillStyle = color;
+    for (const { base, glyphs } of placed) {
+      for (const [g, x] of glyphs) {
+        setFont(g);
+        ctx.strokeText(g, box.left + x, base);
+        ctx.fillText(g, box.left + x, base);
+      }
+    }
   }
 
   // 結合文字を抱えた字は、全部読み終えてから白くする
@@ -394,27 +318,10 @@ function renderSubtitle(
   for (const { base, glyphs } of placed) {
     for (const [g, x] of glyphs) {
       idx += [...g].length;
-      setFont(ctx, g);
+      setFont(g);
       ctx.fillStyle = idx <= spoken ? bright : dim;
-      ctx.fillText(g, x, base);
+      ctx.fillText(g, box.left + x, base);
     }
   }
-
-  if (drawn.size > 40) drawn.delete(drawn.keys().next().value as string);
-  drawn.set(key, c);
-  return c;
-}
-
-/**
- * 字幕 1 枚を、レイアウトの原寸の座標で描く。縮めて見せるときは呼ぶ側が
- * ctx.scale を掛けておく。
- */
-export function drawSubtitle(
-  ctx: CanvasRenderingContext2D,
-  table: GlyphTable,
-  { rows, layout, edge, spoken, shift = 0, cardBottom = null, cg = 0 }: DrawSubtitleOptions,
-): void {
-  const top = subtitleTop(layout, rows.length, shift, cardBottom, cg);
-  const { left } = subtitleBox(layout, rows.length);
-  ctx.drawImage(renderSubtitle(table, rows, layout, edge, spoken), left, top);
+  ctx.restore();
 }
