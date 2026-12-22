@@ -4,7 +4,6 @@ import {
   BRAND_FONT_FAMILY,
   GlyphTable,
   SUBTITLE_FONT_FAMILY,
-  clearSubtitleCache,
   drawSubtitle,
   rgb,
   subtitleBox,
@@ -53,10 +52,7 @@ let brandFont: Promise<unknown> | null = null;
 function ensureBrandFont() {
   brandFont ??= new FontFace(BRAND_FONT_FAMILY, BRAND_FONT_SRC, { weight: "100 900" })
     .load()
-    .then((face) => {
-      document.fonts.add(face);
-      clearSubtitleCache();
-    })
+    .then((face) => document.fonts.add(face))
     .catch(() => {});
 }
 
@@ -129,12 +125,6 @@ export function ClipStage({ draft, timeline, shown, table, layoutName, getTime, 
       videos.current.set(cg.video, v);
     }
   }, [draft.cgs]);
-
-  // フォントが届く前に描いた字幕は、届いたら描き直す
-  useEffect(() => {
-    document.fonts.addEventListener("loadingdone", clearSubtitleCache);
-    return () => document.fonts.removeEventListener("loadingdone", clearSubtitleCache);
-  }, []);
 
   // 見出しの字（太字）も先に読む
   const headingText = (draft.heading ?? []).join("") + "Image Cast#0123456789";
