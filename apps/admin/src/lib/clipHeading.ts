@@ -6,9 +6,9 @@
  * 変えないこと。字幕と違って 1 字ずつは置かない（帯の幅が数 px 違っても見た目は変わらない）。
  */
 import type { ClipLayout, ClipMetrics } from "./clipGlyphs";
-import { SUBTITLE_FONT_FAMILY, rgb } from "./clipGlyphs";
+import { rgb, subtitleFont } from "./clipGlyphs";
 
-const font = (size: number, weight: number) => `${weight} ${size}px "${SUBTITLE_FONT_FAMILY}"`;
+const font = (size: number, weight: number) => subtitleFont(size, weight);
 
 export function drawHeading(
   ctx: CanvasRenderingContext2D,

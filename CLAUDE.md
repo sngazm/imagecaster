@@ -195,7 +195,7 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 ※ 描画は Worker ではできない（ffmpeg も素材も手元）。動画にする前に管理画面で音声と字幕を
 確かめて直し、OK が出たものだけを imagecaster-video が縦・横・正方形で描く。最新回の文字起こしが
 済むとメインエージェントが下書きを 3 本置き（`ops/handlers/transcript.md`）、CG のカットインは MeltaMacStudio の Blender に頼んで届きしだい下書きに足し（`ops/handlers/cg.md`）、OK が出ると同じエージェントが
-クラウドで描いて上げる（`ops/handlers/clips.md`）。
+MeltaMacStudio に描かせて登録する（字幕の書体 じゅん501 が Mac にしか無い。`ops/handlers/clips.md`）。
 字幕はプレビューと動画で同じ座標に出す（`clipGlyphs.ts` ⇔ 向こうの `glyphs.py`。変えたら
 向こうの `scripts/glyph-parity.py` を通す）。詳細は `docs/clip-viewer-spec.md`
 

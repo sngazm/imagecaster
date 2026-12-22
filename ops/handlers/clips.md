@@ -5,16 +5,27 @@
 管理画面で切り抜きに OK が出た（`data.clipId` / `data.revision`）。下書きのとおりに描いて上げる。
 区切りも文字も決め直さない。判断は要らない。
 
-1. `VIDEO=$(ops/bin/setup-video.sh)`
-2. `cd $VIDEO && uv run clip render <episodeId> --clip <clipId>`
-   縦・横・正方形の 3 本を描き（1 本 1〜2 分）、R2 に上げて版として登録する。これで `rendered` になり、
-   投稿の予定があれば Worker の Cron が時刻どおりに出す。
-   - 「OK が出ていません」「OK が出た版と下書きが違います」: 描いている間か前に OK が取り消された。
+書体（じゅん501、2026-12-22 決定）は MeltaMacStudio にだけ入っている。サーバーで使うのは別契約なのでクラウドへは写さず、描くのは Mac。
+クラウドは頼むところと登録するところを受け持つ。Mac に管理画面の鍵は渡さない。
+
+1. `VIDEO=$(ops/bin/setup-video.sh)`。先に `cd $VIDEO && uv run clip finish <episodeId> --clip <clipId>` を呼ぶ。
+   前の実行が頼んだぶんが届いていれば、ここで登録されて `rendered` になる（→ 3 へ）。
+   「まだ届いていません」（終了コード 2）なら 2 へ。
+2. `uv run clip handoff <episodeId> --clip <clipId>` が、Mac で動かすコマンドを出す（動画を置く先の URL つき。
+   **1 時間で切れる**ので、頼む直前に出す。URL は書き込みの鍵なので Discord やコミットに書かない）。
+   MeltaMacStudio の Remote Control（`environment_id` は `env_01BWPRpYxUV4dy45rJ8hgK5e`、フォルダ
+   `/Users/sngazm/dev`）に、下の「Mac への頼み方」に入れて渡す。
+   - 待つ間は `clip finish` を 1 分おきくらいに呼んで、届いたら登録する。報告が来るのを待たない（3 本で 5 分前後）
+   - **Mac に届かない**: 出来事は閉じない。取りかかりの印は 2 時間で外れ、次の見回りが 1 から拾い直す。
+     Discord の回スレッドに「cN は Mac に届かないので、次の見回りで描きます」と 1 回だけ書く。クラウドの
+     Noto Sans JP で描いて出すことはしない（道具も止める）
+   - 「OK が出ていません」「版と下書きが違います」: 描いている間か前に OK が取り消された。
      `skipped "OK が取り消された"` で閉じる（次に OK が出れば、また来る）
    - 「いまの書き起こしと合いません」: 下書きのあとで文字起こしが取り直された。下書きを作り直す必要がある。
      `failed` で閉じ、Discord の回スレッドに「cN は文字起こしが変わったので下書きを作り直します」と書いて、
      [transcript.md](transcript.md) の手順 4 でその 1 本だけ作り直して同じ番号に置く（`--clip cN`）
-3. 描けたら、横長の 1 本から数枚切り出して見る（画像が出ているか・字幕が切れていないか）。
+3. 横長の 1 本（`https://cast-bucket.image.club/episodes/<storageKey>/clips/<clipId>/v<n>/landscape.mp4`）から
+   数枚切り出して見る（字幕が丸ゴシックの じゅん501 か・画像が出ているか・字幕が切れていないか）。
 4. 投稿の予定が入っていなければ、下の「投稿の枠」で時刻を決め、`PUT /api/episodes/<id>/clips/<clipId>/status`
    ではなく R2 の `episodes/<storageKey>/clips/<clipId>/meta.json` の `publishAt` を書き換える（status に OK を
    出し直すと `clip.approved` がまた積まれて描き直しになる）。投稿先は Bluesky・Discord を横長で、投稿文は
@@ -38,9 +49,19 @@
 
 予約を足した・時刻を変えた・取り下げたときも、最後に `node ops/bin/clip-schedule.mjs` を走らせる。
 
-以前は WSL のタイマー（`scripts/watch.py --fix-only`）が描く設計だったが、道具に `render` が無いまま
-だったので動いていなかった。2026-12-20 からクラウドで描く。WSL のタイマーが新しい道具で動き出すと
-二重に描きにいく（後から上げたほうは弾かれるだけで害は無い）。
+### Mac への頼み方（Remote Control に渡す文）
+
+```
+MeltaMacStudio で Image Cast の切り抜き動画を描いて、渡した URL に置いてください。途中で止めないでください。
+
+1. ~/dev/imagecaster-video を main の最新にする（git fetch して git merge --ff-only origin/main。手元に変更があれば触らずに報告）。
+2. ~/.local/share/fonts/NotoSansJP.ttf が無ければ https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf を置く。
+3. ~/dev/imagecaster-video で次を実行する。URL は書き込みの鍵なので、ファイルに残したり報告に書いたりしない。
+   <clip handoff の出力>
+4. 最後に「cN DONE」が出れば完了。出なければエラーをそのまま報告する。
+```
+
+WSL のタイマー（`scripts/watch.py --fix-only`）は、じゅん501 が無いので描けずに止まる。使わない。
 
 ## clip.post_failed
 

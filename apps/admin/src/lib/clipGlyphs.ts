@@ -47,17 +47,30 @@ export interface ClipLayout {
   sub_max_w: number;
   sub_size: number;
   sub_line_gap: number;
+  /** 話者色のフチ */
   sub_stroke: number;
+  /** その外側の白い細線 */
+  sub_outline: number;
+  /** 字幕の箱の余白 */
+  sub_pad: number;
 }
 
 export interface ClipMetrics {
   units: number;
   ascent: number;
   maxEm: number;
-  /** 送り幅が 1em の字。コードポイントの範囲 [lo, hi] */
+  /** 漢字・英数字と、かなの大きさ（sub_size に対する千分率） */
+  scale: number;
+  smallScale: number;
+  /** かなとして小さく置く字。コードポイントの範囲 [lo, hi] */
+  small: [number, number][];
+  /** 漢字 1 字分の送り幅（大きさの差と字間を含む）と、それで送る字の範囲 */
+  fullWidth: number;
   full: [number, number][];
   /** それ以外の字。コードポイント → 送り幅 */
   other: Record<string, number>;
+  /** 詰めるときに字を左右へずらす量。コードポイント → 量 */
+  shift: Record<string, number>;
   text: number[];
   speakers: Record<string, number[]>;
   unknownSpeaker: number[];
@@ -124,14 +137,21 @@ export class GlyphTable {
       const mid = (lo + hi) >> 1;
       if (cp < full[mid][0]) hi = mid - 1;
       else if (cp > full[mid][1]) lo = mid + 1;
-      else return this.metrics.units;
+      else return this.metrics.fullWidth;
     }
     return undefined;
   }
 
-  /** 1 字の送り幅。表に無い字は 1em として置く */
+  /** 1 字の送り幅。表に無い字は漢字 1 字分として置く */
   advance(g: string): number {
-    return this.lookup(g) ?? this.metrics.units;
+    return this.lookup(g) ?? this.metrics.fullWidth;
+  }
+
+  /** その字を sub_size の何千分のいくつで描くか */
+  scale(g: string): number {
+    const cp = g.codePointAt(0)!;
+    const m = this.metrics;
+    return m.small.some(([lo, hi]) => lo <= cp && cp <= hi) ? m.smallScale : m.scale;
   }
 
   /** フォントに無い字。環境によって別のフォントで描かれ、見た目が揃わない */
@@ -159,7 +179,8 @@ export class GlyphTable {
     let x = (width - (sum * size) / units) / 2;
     const out: [string, number][] = [];
     for (const g of gs) {
-      out.push([g, x]);
+      const shift = this.metrics.shift[g.codePointAt(0)!] ?? 0;
+      out.push([g, x + (shift * size) / units]);
       x += (this.advance(g) * size) / units;
     }
     return out;
@@ -182,16 +203,22 @@ export function pyRound(v: number): number {
 
 export const rgb = (c: Rgb) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
-export const SUBTITLE_FONT_FAMILY = "Noto Sans JP";
+/**
+ * 動画の書体は じゅん501。サイトから配るのは別の契約になるので、見ている端末に入っていれば
+ * それを使い（ClipStage の @font-face の local()）、無ければ Noto Sans JP で見せる。
+ * 字の位置は送り幅表で決めるので、どちらで見ても同じ。
+ */
+export const BRAND_FONT_FAMILY = "Image Cast Jun501";
+export const SUBTITLE_FONT_FAMILY = `"${BRAND_FONT_FAMILY}", "Noto Sans JP"`;
 
 export function subtitleFont(size: number, weight: number): string {
-  return `${weight} ${size}px "${SUBTITLE_FONT_FAMILY}"`;
+  return `${weight} ${size}px ${SUBTITLE_FONT_FAMILY}`;
 }
 
 /** 字幕 1 枚が占める箱。生成側が 1 枚の画像として作って貼るのと同じ形 */
 export function subtitleBox(layout: ClipLayout, rowCount: number) {
   const rowH = layout.sub_size + layout.sub_line_gap;
-  const pad = layout.sub_stroke * 3;
+  const pad = layout.sub_pad;
   const width = layout.sub_max_w + pad * 2;
   const height = rowH * rowCount + pad * 2;
   return { rowH, pad, width, height, left: Math.floor((layout.width - width) / 2) };
@@ -252,25 +279,35 @@ export function drawSubtitle(
   const size = layout.sub_size;
 
   ctx.save();
-  ctx.font = subtitleFont(size, 700);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.fontKerning = "none";
   ctx.lineJoin = "round";
-  ctx.lineWidth = layout.sub_stroke * 2;
+
+  const setFont = (g: string) => {
+    ctx.font = subtitleFont((size * table.scale(g)) / m.units, 700);
+  };
 
   const placed = rows.map((row, r) => ({
     base: top + box.pad + r * box.rowH + (m.ascent * size) / m.units,
     glyphs: table.place(row, size, box.width),
   }));
 
-  // フチを全部置いてから本体を置く。1 字ずつ交互に描くと、隣の字のフチが
-  // 手前の字の本体に乗る
-  ctx.strokeStyle = ctx.fillStyle = rgb(edge);
-  for (const { base, glyphs } of placed) {
-    for (const [g, x] of glyphs) {
-      ctx.strokeText(g, box.left + x, base);
-      ctx.fillText(g, box.left + x, base);
+  // 外の白い細線 → 話者色のフチ → 本体の順に、全部の字のぶんを置いてから次へ移る。
+  // 1 字ずつ交互に描くと、隣の字のフチが手前の字の本体に乗る
+  const layers: [number, string][] = [
+    [layout.sub_stroke + layout.sub_outline, rgb(m.text)],
+    [layout.sub_stroke, rgb(edge)],
+  ];
+  for (const [width, color] of layers) {
+    ctx.lineWidth = width * 2;
+    ctx.strokeStyle = ctx.fillStyle = color;
+    for (const { base, glyphs } of placed) {
+      for (const [g, x] of glyphs) {
+        setFont(g);
+        ctx.strokeText(g, box.left + x, base);
+        ctx.fillText(g, box.left + x, base);
+      }
     }
   }
 
@@ -281,6 +318,7 @@ export function drawSubtitle(
   for (const { base, glyphs } of placed) {
     for (const [g, x] of glyphs) {
       idx += [...g].length;
+      setFont(g);
       ctx.fillStyle = idx <= spoken ? bright : dim;
       ctx.fillText(g, box.left + x, base);
     }
