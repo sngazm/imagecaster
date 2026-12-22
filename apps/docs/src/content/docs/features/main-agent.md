@@ -25,7 +25,9 @@ Web（Worker・管理画面）は出来事を [出来事 API](/api/events/) に�
 ops/
 ├── PLAYBOOK.md      # 起こされたときの手順、出来事と担当の表、共通の決まり
 ├── handlers/        # 出来事ごとの手順（rx.md, roughcut.md …）
-└── bin/events.mjs   # 出来事の一覧・取りかかり・結果（API を叩くだけ）
+└── bin/
+    ├── events.mjs        # 出来事の一覧・取りかかり・結果（API を叩くだけ）
+    └── clip-schedule.mjs # これから出る切り抜きの一覧を書き出す（プロジェクトの一覧ページが読む）
 ```
 
 ## 起こし方

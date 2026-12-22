@@ -19,7 +19,8 @@
    ではなく R2 の `episodes/<storageKey>/clips/<clipId>/meta.json` の `publishAt` を書き換える（status に OK を
    出し直すと `clip.approved` がまた積まれて描き直しになる）。投稿先は Bluesky・Discord を横長で、投稿文は
    見出し 2 行を詰めた 1 行＋空白＋回 URL。
-5. `done "v<n> を上げた、<日時> に予約"` で閉じる。報告は要らない（管理画面に出る）。
+5. `node ops/bin/clip-schedule.mjs` で、公開予定の一覧（プロジェクトのページ）を新しくする。
+6. `done "v<n> を上げた、<日時> に予約"` で閉じる。報告は要らない（管理画面に出る）。
 
 ## 投稿の枠（2026-12-20 あずまさん決定）
 
@@ -34,6 +35,8 @@
   （`GET /api/episodes/<id>/clips/<clipId>` に出る。一覧には出ない）。
 - ゲスト回は字幕の質が怪しいのでまだ出さない。過去回は話者別トラック（Nextcloud の record_<年>/<収録日>/）が
   ある回から作り、話者をトラックで確かめてから描く。
+
+予約を足した・時刻を変えた・取り下げたときも、最後に `node ops/bin/clip-schedule.mjs` を走らせる。
 
 以前は WSL のタイマー（`scripts/watch.py --fix-only`）が描く設計だったが、道具に `render` が無いまま
 だったので動いていなかった。2026-12-20 からクラウドで描く。WSL のタイマーが新しい道具で動き出すと
