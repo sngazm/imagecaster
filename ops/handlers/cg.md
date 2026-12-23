@@ -19,7 +19,9 @@
    `git ls-remote https://github.com/sngazm/imagecaster-transcriber cg-transfer` があれば取ってきて
    `transfer/<回>/cg/cN.mp4` を探す。全部そろっていれば 4 へ。
 2. MeltaMacStudio に頼む。`start_remote_control`（`environment_id` は `env_01BWPRpYxUV4dy45rJ8hgK5e`、
-   フォルダ `/Users/sngazm/dev`）に、下の「Mac への頼み方」を埋めて渡す。
+   フォルダ `/Users/sngazm/dev`、`model` は `claude-opus-5-6`）に、下の「Mac への頼み方」を埋めて渡す。
+   CG の場面を書く担当は Claude Opus 5.6（2026-12-23 あずまさん「gpt astra から opus 5.6 に引き継いで」）。
+   `model` を省くと別のモデルが書くことがあるので、必ず付ける。Codex には書かせない。
    - **Mac に届かない（寝ている・承認が出ない）**: 出来事は**閉じない**。取りかかりの印は 2 時間で外れるので、
      次の見回り（1 日 4 回）がまた拾って頼み直す。下書きは CG なしのまま見られる。Discord の回スレッドに
      「CG は Mac に届かないので、次の見回りで描きます」と 1 回だけ書く（前に書いていれば書かない）。
@@ -45,7 +47,7 @@
 MeltaMacStudio で Image Cast #<回> の切り抜き用 CG（6 秒）を <本数> 本描いて、クラウドに渡せるように git で push してください。途中で止めないでください。
 
 1. ~/dev/imagecaster-video を最新にする（無ければ git clone https://github.com/sngazm/imagecaster-video ~/dev/imagecaster-video）。cg/README.md を読む（見た目の決まりと手順）。
-2. cg/bin/new.sh <回> で作業場所を作り、~/dev/imagecaster-cg/<回>/scenes.py に次の場面を関数 c1, c2 … として書く。見本は cg/examples/s296.py、人物の組み方は cg/lib/parts.py。
+2. cg/bin/new.sh <回> で作業場所を作り、~/dev/imagecaster-cg/<回>/scenes.py に次の場面を関数 c1, c2 … として、Codex などに渡さず自分で書く。見本は cg/examples/s296.py と cg/examples/s295_opus.py、人物の組み方は cg/lib/parts.py。
    - cN（床の色 <color>）: <scene>（セリフ「<line>」の情景）
    …
 3. 1 本ずつ cg/bin/mid.sh <回> cN 0,90,179 <color> で試し描きし、work/mid/cN_*.png を自分の目で見る。何の場面か一目で分かるか、動作が 1 つか、腕や脚が崩れていないかを確かめ、だめなら直して描き直す。
