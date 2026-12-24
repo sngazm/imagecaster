@@ -11,7 +11,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 ## 起こされ方
 
 - **出来事で起こされた**: 最初のメッセージの末尾に `event <id> <type> #<回>` が付いている。
-- **見回り**: 1 日 4 回（3:17・9:17・15:17・21:17 JST）。付いていない。3:17 は夜間の RX 処理を兼ねる。
+- **見回り**: 1 日 4 回（3:17・9:17・15:17・21:17 JST）。付いていない。
 - どちらでも、やることは同じ（下の「1 回の流れ」）。付いていた出来事は先に見るが、ほかの未処理も全部拾う。
 
 ## 1 回の流れ
@@ -25,7 +25,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
    - 公開予定のショート動画の一覧を書き出す: `node ops/bin/clip-schedule.mjs`（約 1 分。プロジェクトのページ
      「公開予定のショート動画」がこれを読む。失敗しても一覧が古いままになるだけなので、ほかの作業は続ける）。
 4. 未処理を古い順に 1 件ずつ:
-   1. `claim` する。409（別の実行が取りかかり中）なら飛ばす。
+   1. `claim` する。409（別の実行が取りかかり中）なら飛ばす。`claimed=` の付いた `recording.found` も飛ばす（返事待ち）。
    2. 下の表の担当（`handlers/*.md`）を読んで、そのとおりにやる。
    3. `close <id> done|failed|skipped "一行"` で結果を付ける。一行には置いたファイル名や止まった場所を書く。
    4. 担当の中で次の出来事を積んだら（例: RX のあと `rx.done`）、`--no-wake` で積んで、この実行の中で続けて拾う。
@@ -35,7 +35,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 
 | 出来事 | 担当 | ひとこと |
 |-------|------|---------|
-| `recording.found` | [handlers/rx.md](handlers/rx.md) | Pasokon-M4 の RX で `_de.mp3` を書き出す（深夜だけ） |
+| `recording.found` | [handlers/rx.md](handlers/rx.md) | Pasokon-M4 の RX で `_de.mp3` を書き出す（知らせて、返事をもらってから） |
 | `rx.done` | [handlers/candidates.md](handlers/candidates.md) | 文字起こし → 削除候補 → 管理画面と Discord |
 | `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 粗編集を作って収録フォルダに置く |
 | `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
@@ -64,6 +64,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
   あずまさんに聞いて返事を待っているときだけ開けておく。
 - 切り抜きの道具（imagecaster-video）はこのコンテナで動く（`ops/bin/setup-video.sh`）。Mac は要らない。
 - Mac が要る作業（RX は Pasokon-M4、CG の描画は MeltaMacStudio）は Remote Control で頼む。
+  RX は画面を使うので、あずまさんの返事をもらってから始める（`handlers/rx.md`。閉じずに待つ）。
   Mac が寝ていて届かなければ `failed "Mac に届かない"` で閉じ、Discord に一言。次の見回りで拾い直す
   （閉じた出来事は拾われないので、見回りの手順 3 が実際の状態から積み直す）。
 - 失敗したら、どこで止まったかを書く。推測で「できた」と書かない。置いたファイルは Nextcloud で大きさと長さを確かめる。
@@ -76,4 +77,4 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
   収録は `2020_ImageCast/record/record_<年>/<収録日>/`。
 - Discord: Bot（`DISCORD_BOT_TOKEN`）。#編集 は `1582541253034250391`。
 - ElevenLabs Scribe（`ELEVENLABS_API_KEY`）。
-- Pasokon-M4 の Remote Control: `environment_id` は `env_015SpHPHd5dK4LmAZtW6UQbA`。
+- Pasokon-M4 の Remote Control: `folder` は `/Users/sngazm/dev/imagecaster`（同じパスで `Pasokon-M4` のもの）。
