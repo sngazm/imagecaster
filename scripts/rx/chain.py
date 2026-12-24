@@ -112,13 +112,12 @@ def speech_level(level):
     return db(power[on].mean())
 
 
-def leveler_gain(audio, weights):
-    """Leveler の音量の動き（dB、10 ms ごと）。手本から学んだ小さな畳み込みネットで出す。"""
-    bands, peak = frame_levels(audio)
+def leveler_features(bands, peak):
+    """ネットへの入力。発話の平均音量からの差で表すので、録音の大きさには左右されない。無音なら None。"""
     level = db((10 ** (bands / 10)).sum(0))
     ref = speech_level(level)
     if ref is None:
-        return np.zeros(len(level))
+        return None
     power = 10 ** ((level - ref) / 10)
     rows = [bands - ref, level[None] - ref, peak[None] - ref - 10]
     for gate in (-30, -14):
@@ -127,7 +126,15 @@ def leveler_gain(audio, weights):
             count = gaussian_filter1d(on, sigma, truncate=3)
             mean = gaussian_filter1d(power * on, sigma, truncate=3)
             rows.append((10 * np.log10((mean + 1e-3 * 10**-0.5) / (count + 1e-3)))[None] - 5)
-    x = np.clip((np.vstack(rows) + 20) / 15, -4, 3).astype(np.float32)
+    return np.clip((np.vstack(rows) + 20) / 15, -4, 3).astype(np.float32)
+
+
+def leveler_gain(audio, weights):
+    """Leveler の音量の動き（dB、10 ms ごと）。手本から学んだ小さな畳み込みネットで出す。"""
+    bands, peak = frame_levels(audio)
+    x = leveler_features(bands, peak)
+    if x is None:
+        return np.zeros(len(peak))
 
     def conv(x, name, dilation=1):
         w, b = weights[f"{name}.weight"], weights[f"{name}.bias"]
