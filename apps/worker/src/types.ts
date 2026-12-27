@@ -22,13 +22,11 @@ export interface Env {
   DISCORD_WEBHOOK_URL?: string;
   // Patreon の Webhook の secret。新しい投稿の知らせが本物かを署名で確かめる
   PATREON_WEBHOOK_SECRET?: string;
-  // Instagram の長期トークン（60 日）。切り抜きをリールとして出すのに使う
+  // Instagram の長期トークン（60 日）。切り抜きをストーリーに出すのに使う
   INSTAGRAM_ACCESS_TOKEN?: string;
-  // 更新したトークンの置き場（任意）。Worker は自分の secret を書き換えられず、R2 は公開されて
-  // いるので鍵を置けない。これが無ければ更新せず、secret のトークンを切れるまで使う
-  CLIP_SECRETS?: KVNamespace;
   // あとから作った番組ごとの外部連携の鍵の置き場（services/shows.ts）。もとからある番組は
-  // 今までどおり Worker の secret を使う
+  // 今までどおり Worker の secret を使う。更新した Instagram のトークンもここに覚える（Worker は
+  // 自分の secret を書き換えられず、R2 は公開されているので鍵を置けない）
   SHOW_SECRETS?: KVNamespace;
   // Cloudflare Pages API（ビルド状況確認用）
   CLOUDFLARE_API_TOKEN?: string;
@@ -898,6 +896,8 @@ export interface ClipVersion {
   revision?: number;
   /** 置いてある動画。下書きより前の版には無く、v{n}/clip.mp4 が 1 本あるだけ */
   layouts?: ClipLayoutName[];
+  /** Instagram のストーリー用に 60 秒以内へ分けた動画（v{n}/story-1.mp4 …）の本数 */
+  storyParts?: number;
   note?: string;
 }
 

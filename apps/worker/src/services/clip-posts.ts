@@ -35,6 +35,18 @@ export type PostResult =
   /** まだ途中。state を控えて次の回に続きをやる */
   | { done: false; state: unknown };
 
+/**
+ * 何本かに分けて出す投稿先で、途中まで出たところで失敗したとき。
+ *
+ * ふつうの失敗では途中経過を捨てて最初からやり直すが、それだと出たぶんが二重に出る。
+ * これで投げると state を残し、次の回が続きから始められる。
+ */
+export class PartialPostError extends Error {
+  constructor(cause: unknown, readonly state: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
 /** 投稿先 1 つぶんの手順。失敗は例外で知らせる */
 export type Poster = (ctx: PostContext) => Promise<PostResult>;
 
@@ -96,8 +108,9 @@ export async function postClip(
     } catch (e) {
       post.attempts = (post.attempts ?? 0) + 1;
       post.error = message(e);
-      // 途中経過は捨てる。上げた動画が向こうで失敗したのかもしれず、続きからやると同じ失敗を繰り返す
-      post.state = undefined;
+      // 途中経過は捨てる。上げた動画が向こうで失敗したのかもしれず、続きからやると同じ失敗を繰り返す。
+      // 一部がもう出ているときだけは残す（二重に出さないため）
+      post.state = e instanceof PartialPostError ? e.state : undefined;
       console.error(`[clip-posts] ${clip.episodeId}/${clip.id} → ${target}: ${post.error}`);
       await recordEvent(env, {
         type: "clip.post_failed",

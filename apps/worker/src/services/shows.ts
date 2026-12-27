@@ -199,8 +199,7 @@ export function envForShow(env: Env, show: ShowEntry, secrets: ShowSecrets = {})
     INSTAGRAM_ACCESS_TOKEN: secrets.INSTAGRAM_ACCESS_TOKEN || undefined,
     // Patreon の Webhook は Worker 全体で 1 つの入口。番組ごとには受けない
     PATREON_WEBHOOK_SECRET: undefined,
-    // Instagram のトークンを更新して覚えておく置き場。番組のぶんは無い（切れたら登録し直す）
-    CLIP_SECRETS: undefined,
+    // Instagram の更新したトークンもここに覚える。番組のぶんは覚えない（切れたら登録し直す）
     SHOW_SECRETS: undefined,
     AGENT_FIRE_URL: undefined,
     AGENT_FIRE_TOKEN: undefined,

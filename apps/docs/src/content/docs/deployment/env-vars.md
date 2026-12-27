@@ -40,8 +40,7 @@ sidebar:
 | `BLUESKY_PASSWORD` | Bluesky アプリパスワード（Bluesky 連携用） |
 | `DISCORD_WEBHOOK_URL` | Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知、切り抜き動画の投稿。URL 自体が鍵） |
 | `PATREON_WEBHOOK_SECRET` | Patreon の Webhook の secret（Patreon の投稿の告知。署名の検証に使う） |
-| `INSTAGRAM_ACCESS_TOKEN` | Instagram の長期トークン（切り抜きをリールとして出す。60 日で切れる） |
-| `CLIP_SECRETS`（KV） | 更新した Instagram トークンの置き場。無ければ更新しない |
+| `INSTAGRAM_ACCESS_TOKEN` | Instagram の長期トークン（切り抜きをストーリーに出す。60 日で切れるが、投稿のついでに更新する） |
 | `AGENT_FIRE_URL` | メインエージェントの定期実行を起こす URL（`https://api.anthropic.com/v1/claude_code/routines/trig_…/fire`）。無ければ見回りだけで回る |
 | `AGENT_FIRE_TOKEN` | その定期実行専用のトークン（`sk-ant-oat01-…`。claude.ai/code/routines で API の起動口を足して発行。起こすことしかできない） |
 | `SPOTIFY_CLIENT_ID` | Spotify Client ID（Spotify 連携用） |

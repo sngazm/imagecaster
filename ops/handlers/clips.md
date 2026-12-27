@@ -29,7 +29,10 @@
 4. 投稿の予定が入っていなければ、下の「投稿の枠」で時刻を決め、`PUT /api/episodes/<id>/clips/<clipId>/status`
    ではなく R2 の `episodes/<storageKey>/clips/<clipId>/meta.json` の `publishAt` を書き換える（status に OK を
    出し直すと `clip.approved` がまた積まれて描き直しになる）。投稿先は Bluesky・Discord を横長で、投稿文は
-   見出し 2 行を詰めた 1 行＋空白＋回 URL。
+   見出し 2 行を詰めた 1 行＋空白＋回 URL。Instagram（ストーリー、2026-12-27 あずまさん「次はインスタグラムに
+   投稿するのを自動で」）も縦で有効にする（`posts.instagram` の `enabled: true`・`layout: "portrait"`）。ただし Worker に
+   `INSTAGRAM_ACCESS_TOKEN` が入っていて、版の `storyParts` が 1 以上のときだけ。無ければ `enabled: false` にする
+   （secret の名前は Cloudflare API の `/accounts/<id>/workers/scripts/imagecaster-api/secrets` で見える）。
 5. `node ops/bin/clip-schedule.mjs` で、公開予定の一覧（プロジェクトのページ）を新しくする。
 6. `done "v<n> を上げた、<日時> に予約"` で閉じる。報告は要らない（管理画面に出る）。
 

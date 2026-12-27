@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { SELF, env } from "cloudflare:test";
-import { handleClipPosts } from "../services/clip-posts";
+import { PartialPostError, handleClipPosts } from "../services/clip-posts";
 import type { Posters, PostContext } from "../services/clip-posts";
 
 /**
@@ -154,6 +154,25 @@ describe("切り抜きの投稿", () => {
     await handleClipPosts(env, { bluesky: poster });
     expect(states).toEqual([undefined, { jobId: "j1" }]);
     expect((await getClip()).status).toBe("published");
+  });
+
+  it("途中まで出てから失敗したら、控えを残して次の回が続きからやる。人のやり直しでも消さない", async () => {
+    await rendered(PAST, { x: { enabled: false }, bluesky: { enabled: false }, youtube: { enabled: false } });
+    const states: unknown[] = [];
+    const failing: Posters = {
+      instagram: async (ctx) => {
+        states.push(ctx.state);
+        throw new PartialPostError(new Error("2 本目で失敗"), { published: 1 });
+      },
+    };
+    await handleClipPosts(env, failing);
+    await handleClipPosts(env, failing);
+    expect(states).toEqual([undefined, { published: 1 }]);
+    expect((await getClip()).posts.instagram.error).toBe("2 本目で失敗");
+
+    await send("POST", "/c1/posts/instagram", { action: "retry" });
+    await handleClipPosts(env, failing);
+    expect(states[2]).toEqual({ published: 1 });
   });
 
   it("直らない失敗は、上限で諦める", async () => {

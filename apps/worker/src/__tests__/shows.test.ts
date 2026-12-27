@@ -248,7 +248,7 @@ describe("番組用の env とバケット", () => {
     expect(scoped.DISCORD_WEBHOOK_URL).toBeUndefined();
     expect(scoped.PATREON_WEBHOOK_SECRET).toBeUndefined();
     expect(scoped.INSTAGRAM_ACCESS_TOKEN).toBeUndefined();
-    expect(scoped.CLIP_SECRETS).toBeUndefined();
+    expect(scoped.SHOW_SECRETS).toBeUndefined();
     expect(scoped.AGENT_FIRE_URL).toBeUndefined();
     expect(scoped.AGENT_FIRE_TOKEN).toBeUndefined();
 
