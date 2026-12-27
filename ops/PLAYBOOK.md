@@ -22,6 +22,10 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
    - 最新の収録フォルダに `_de.mp3` の無い WAV があり、30 分以上更新が無い → `recording.found` が無ければ積む
      （`node ops/bin/events.mjs add recording.found --ep <回> --no-wake`）。
    - `GET /api/editing/pending` に回があるのに `editing.submitted` が無い → 積む。
+   - 最新の回（`draft` 以外で番号がいちばん大きい）が文字起こし済み（`transcribeStatus` が `completed`）で切り抜きが空、
+     かつその回の `transcription.completed` が未処理にも `done` にも無い → 積む
+     （`node ops/bin/events.mjs add transcription.completed --episode <episodeId> --no-wake`。
+     文字起こしのときは下書きで `skipped` になり、あとから予約された回を拾う。予約しただけでは出来事は積まれない）。
    - 公開予定のショート動画の一覧を書き出す: `node ops/bin/clip-schedule.mjs`（約 1 分。プロジェクトのページ
      「公開予定のショート動画」がこれを読む。失敗しても一覧が古いままになるだけなので、ほかの作業は続ける）。
 4. 未処理を古い順に 1 件ずつ:
