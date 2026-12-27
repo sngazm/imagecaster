@@ -41,6 +41,9 @@ import {
  * 詳しくは docs/clip-viewer-spec.md を参照。
  */
 
+/** ストーリー用に分けた動画の名前（story-1 〜 story-9） */
+const STORY_PART = /^story-[1-9]$/;
+
 export const clipsPrefix = (storageKey: string) => `episodes/${storageKey}/clips`;
 
 async function readJson<T>(env: Env, key: string): Promise<T | null> {
@@ -585,7 +588,7 @@ clips.post("/:id/clips/:clipId/posts/:target", async (c) => {
     if (post.postedAt) return c.json({ error: "もう出ています" }, 409);
     post.attempts = 0;
     post.error = null;
-    post.state = undefined;
+    // state は消さない。失敗のあとに残っているのは、一部がもう出ているときの控えだけ
   } else {
     return c.json({ error: "action は done か retry です" }, 400);
   }
@@ -610,11 +613,14 @@ clips.post("/:id/clips/:clipId/upload-url", async (c) => {
 
   const clipId = c.req.param("clipId");
   const body = await c.req
-    .json<{ n?: number; layout?: ClipLayoutName }>()
-    .catch(() => ({}) as { n?: number; layout?: ClipLayoutName });
+    .json<{ n?: number; layout?: string }>()
+    .catch(() => ({}) as { n?: number; layout?: string });
 
-  if (!body.layout || !CLIP_LAYOUTS.includes(body.layout)) {
-    return c.json({ error: "layout は portrait / landscape / square のどれかです" }, 400);
+  if (
+    !body.layout ||
+    !(CLIP_LAYOUTS.includes(body.layout as ClipLayoutName) || STORY_PART.test(body.layout))
+  ) {
+    return c.json({ error: "layout は portrait / landscape / square / story-1〜9 のどれかです" }, 400);
   }
 
   let n = body.n;
@@ -652,6 +658,7 @@ clips.post("/:id/clips/:clipId/versions", async (c) => {
   const body = await c.req.json<{
     revision?: number;
     layouts?: ClipLayoutName[];
+    storyParts?: number;
     manifest?: unknown;
     note?: string;
   }>();
@@ -669,6 +676,10 @@ clips.post("/:id/clips/:clipId/versions", async (c) => {
   const layouts = body.layouts ?? [];
   if (layouts.length === 0 || !layouts.every((l) => CLIP_LAYOUTS.includes(l))) {
     return c.json({ error: "layouts が空か、知らないレイアウトを含んでいます" }, 400);
+  }
+  const storyParts = body.storyParts ?? 0;
+  if (!Number.isInteger(storyParts) || storyParts < 0 || storyParts > 9) {
+    return c.json({ error: "storyParts は 0〜9 の整数です" }, 400);
   }
   // 投稿に使うレイアウトが描かれていなければ、予定日に出せない
   const needed = CLIP_POST_TARGETS.filter((t) => clip.posts[t].enabled).map(
@@ -688,6 +699,7 @@ clips.post("/:id/clips/:clipId/versions", async (c) => {
     createdAt: new Date().toISOString(),
     revision: body.revision,
     layouts,
+    ...(storyParts > 0 && { storyParts }),
     note: body.note,
   });
   clip.status = "rendered";

@@ -20,7 +20,7 @@ export const CLIP_POST_LABEL: Record<ClipPostTarget, string> = {
   x: "X",
   bluesky: "Bluesky",
   youtube: "YouTube Shorts",
-  instagram: "Instagram",
+  instagram: "Instagram ストーリー",
   discord: "Discord",
 };
 

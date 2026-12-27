@@ -327,6 +327,10 @@ describe("Clips API", () => {
       expect(json.uploadUrl).toContain("X-Amz-Signature");
 
       expect((await send("POST", "/c1/upload-url", { layout: "wide" })).status).toBe(400);
+
+      const story = await (await send("POST", "/c1/upload-url", { layout: "story-1", n: 1 })).json();
+      expect(story.key).toContain("/clips/c1/v1/story-1.mp4");
+      expect((await send("POST", "/c1/upload-url", { layout: "story-1/../x" })).status).toBe(400);
     });
 
     it("版を登録すると rendered になり、拾われなくなる", async () => {
@@ -337,12 +341,13 @@ describe("Clips API", () => {
       const res = await send("POST", "/c1/versions", {
         revision: 1,
         layouts: ["portrait", "landscape", "square"],
+        storyParts: 2,
       });
       expect(res.status).toBe(201);
       const clip = await res.json();
       expect(clip.status).toBe("rendered");
       expect(clip.latest).toBe(1);
-      expect(clip.versions[0]).toMatchObject({ n: 1, revision: 1 });
+      expect(clip.versions[0]).toMatchObject({ n: 1, revision: 1, storyParts: 2 });
       expect(await myPending()).toHaveLength(0);
     });
 

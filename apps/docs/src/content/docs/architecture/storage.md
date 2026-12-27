@@ -41,6 +41,7 @@ podcast-bucket/
                     ├── portrait.mp4  # 1080x1920
                     ├── landscape.mp4 # 1920x1080
                     ├── square.mp4    # 1080x1080
+                    ├── story-1.mp4   # ストーリー用に縦を 60 秒以内へ分けたもの（story-2.mp4 …）
                     ├── draft.json    # 描いたときの下書きの控え
                     └── manifest.json # 画像の出どころ
 ```

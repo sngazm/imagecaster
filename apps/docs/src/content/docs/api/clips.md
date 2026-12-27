@@ -171,14 +171,18 @@ sidebar:
 { "layout": "square" }
 ```
 
-`v{n}/{layout}.mp4` への Presigned URL を返します。`n` を省くと次の版です。動画は Worker を
+`v{n}/{layout}.mp4` への Presigned URL を返します。`layout` は `portrait` / `landscape` / `square` か、
+ストーリー用に分けた動画の `story-1`〜`story-9` です。`n` を省くと次の版です。動画は Worker を
 通さず、手元から直に R2 へ入れます。
 
 ### POST `/api/episodes/:id/clips/:clipId/versions`
 
 ```json
-{ "revision": 4, "layouts": ["portrait", "landscape", "square"], "manifest": {…} }
+{ "revision": 4, "layouts": ["portrait", "landscape", "square"], "storyParts": 2, "manifest": {…} }
 ```
+
+`storyParts` は、ストーリー用に分けて置いた動画（`story-1.mp4` …）の本数です。省くと無しとして扱い、
+Instagram には出せません（ほかの投稿先は出ます）。
 
 **動画を置いてから呼びます。** 逆にすると、登録は済んでいるのに動画が無い版が画面に出ます。
 

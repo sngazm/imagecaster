@@ -336,7 +336,7 @@ podcast-bucket/
 │           └── {clipId}/
 │               ├── meta.json    # 状態・版の一覧・投稿の予定と結果
 │               ├── draft.json   # 下書き（プレビューと編集の対象）
-│               └── v{n}/        # portrait.mp4 / landscape.mp4 / square.mp4 / draft.json / manifest.json
+│               └── v{n}/        # portrait.mp4 / landscape.mp4 / square.mp4 / story-1.mp4…（ストーリー用に 60 秒以内へ分けた縦） / draft.json / manifest.json
 ├── editing/
 │   └── {ep}-{token}/       # 粗編集の前の削除候補（candidates.json / decisions.json / build.json / audio/ / files/）
 ├── events/
@@ -371,7 +371,7 @@ podcast-bucket/
 - `BLUESKY_PASSWORD` - Blueskyアプリパスワード
 - `DISCORD_WEBHOOK_URL` - Discord の Webhook URL（新しいエピソードと Patreon の投稿の告知、切り抜き動画の投稿）
 - `PATREON_WEBHOOK_SECRET` - Patreon の Webhook の secret（署名の検証）
-- `INSTAGRAM_ACCESS_TOKEN` - Instagram の長期トークン（切り抜きのリール投稿。60 日で切れる）
+- `INSTAGRAM_ACCESS_TOKEN` - Instagram の長期トークン（切り抜きのストーリー投稿。60 日で切れるが、投稿のついでに更新する）
 - `CLOUDFLARE_API_TOKEN` - CF API トークン
 - `SHOW_DOMAIN` - あとから作った番組をサブドメインで出すときの親ドメイン（wrangler.toml の `[vars]`）
 - `AGENT_FIRE_URL` / `AGENT_FIRE_TOKEN` - メインエージェント（定期実行）を起こす入口と専用トークン（無ければ見回りだけ）

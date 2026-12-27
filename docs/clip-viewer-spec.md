@@ -388,7 +388,7 @@ Cron（5 分おき）が `clipPostIds` を見て、`status` が `rendered` で `
 | 投稿先 | 既定のレイアウト | 出し方 |
 |---|---|---|
 | Bluesky | 正方形 | Worker から。実装済み（`clip-post-bluesky.ts`） |
-| Instagram（Reels） | 縦 | Worker から。実装済み（`clip-post-instagram.ts`） |
+| Instagram（ストーリー） | 縦（60 秒以内に分けたもの） | Worker から。実装済み（`clip-post-instagram.ts`） |
 | YouTube Shorts | 縦 | **人が手で出す**（下の関門のため。審査が通ったら自動にできる） |
 | X | 横 | **人が手で出す**（API は使わないと決めた。ブラウザの自動操作は規約が禁じている） |
 
@@ -407,16 +407,17 @@ Cron（5 分おき）が `clipPostIds` を見て、`status` が `rendered` で `
   リンクは自動では付かないので facet を付ける。動画とリンクカードは同時に付けられない
 - 出典: bluesky-social/bsky-docs `docs/tutorials/video.mdx`、atproto `lexicons/app/bsky/video/`
 
-### Instagram（Reels）
+### Instagram（ストーリー）
 
 - プロアカウント（ビジネス / クリエイター）が要る。**自分のアカウントにだけ出すなら、アプリ審査も
   ビジネス認証も要らない**（Instagram Login の系統、Standard Access）
-- `POST /{ig-id}/media`（`media_type=REELS`、`video_url`）→ `status_code` が `FINISHED` になるのを待つ
+- `POST /{ig-id}/media`（`media_type=STORIES`、`video_url`）→ `status_code` が `FINISHED` になるのを待つ
   （公式の目安は 1 分おき・5 分まで）→ `POST /{ig-id}/media_publish`。コンテナは 24 時間で失効
 - `video_url` は**公開 URL**。向こうが取りに来る。R2 の公開 URL で足りる
-- 動画は moov atom が先頭（`+faststart`）、H.264、AAC 48kHz 以下、3 秒〜15 分、300MB まで
+- 動画は moov atom が先頭（`+faststart`）、H.264、AAC 48kHz 以下、edit list なし。ストーリーは **3〜60 秒**、100MB まで
+  （2026-12-27 確認）。長い切り抜きは分けて順に出す。本文は付かず、リンクのスタンプは API から貼れない
 - トークンは 60 日。24 時間たてば更新でき、更新でまた 60 日。**放置して切れると人手で再発行**。
-  Worker の secret は Worker から書き換えられないので、トークンは R2 に持つ
+  Worker の secret は Worker から書き換えられないので、トークンは KV に持つ
 - 未確認: 開発モードのまま出した投稿が、アプリにロールを持たない人から見えるか。最初の 1 本を
   出して、ログアウトしたブラウザから確かめること
 - 出典: developers.facebook.com `docs/instagram-platform/content-publishing`、`…/app-review`
