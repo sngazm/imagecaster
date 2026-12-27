@@ -711,7 +711,7 @@ function Posts({
           const gaveUp = !manual && !post.postedAt && (post.attempts ?? 0) >= CLIP_POST_MAX_ATTEMPTS;
           return (
             <li key={t} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="w-32 shrink-0">{CLIP_POST_LABEL[t]}</span>
+              <span className="w-40 shrink-0">{CLIP_POST_LABEL[t]}</span>
 
               {post.postedAt ? (
                 post.url ? (
