@@ -15,7 +15,8 @@ imagecaster-video の `.claude/skills/clip/SKILL.md`（手順 1〜3 と 5）。�
 
 次の全部を満たすときだけ作る。満たさなければ `skipped "<理由>"` で閉じる。
 
-- `GET /api/episodes/<episodeId>` の `publishStatus` が `scheduled` か `published`（下書きの回は作らない）
+- `GET /api/episodes/<episodeId>` の `publishStatus` が `scheduled` か `published`（下書きの回は作らない。
+  あとで予約されたら見回りが積み直すので、`skipped` で閉じてよい）
 - その回が最新（`GET /api/episodes` で `draft` 以外のうち番号がいちばん大きい）。取り直しや整形のやり直しで
   古い回の出来事が来ても作らない
 - `GET /api/episodes/<episodeId>/clips` が空（もう作ってあれば重ねない。取り直しで 2 回来ても 1 回だけ）
