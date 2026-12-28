@@ -1256,6 +1256,11 @@ export interface ClipVersion {
   revision?: number;
   /** 置いてある動画。下書きより前の版には無く、v{n}/clip.mp4 が 1 本あるだけ */
   layouts?: ClipLayoutName[];
+  /**
+   * サムネイルにする場面（動画の中の秒）。CG が流れているところ。ふつうは下書きの cgs から
+   * 分かるので付けない。cgs ができる前に手で CG を入れた版（#294〜#296）にだけある
+   */
+  thumbAt?: number;
   note?: string;
 }
 

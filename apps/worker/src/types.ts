@@ -898,6 +898,11 @@ export interface ClipVersion {
   layouts?: ClipLayoutName[];
   /** Instagram のストーリー用に 60 秒以内へ分けた動画（v{n}/story-1.mp4 …）の本数 */
   storyParts?: number;
+  /**
+   * サムネイルにする場面（動画の中の秒）。CG が流れているところ。ふつうは下書きの cgs から
+   * 分かるので付けない。cgs ができる前に手で CG を入れた版（#294〜#296）にだけある
+   */
+  thumbAt?: number;
   note?: string;
 }
 

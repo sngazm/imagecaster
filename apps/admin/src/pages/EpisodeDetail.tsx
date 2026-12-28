@@ -813,6 +813,9 @@ export default function EpisodeDetail() {
             </div>
           ) : null}
 
+          {/* 切り抜き動画。編集中でなくても見える */}
+          <ClipsPanel episodeId={episode.id} />
+
           {/* 説明 */}
           <div className="card p-6">
             <div className="flex items-center justify-between mb-4">
@@ -1044,13 +1047,6 @@ export default function EpisodeDetail() {
                     episode={episode}
                     onUpdated={reloadEpisode}
                   />
-                </div>
-
-                <div className="border-t border-[var(--color-border)] pt-4">
-                  <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">
-                    切り抜き動画
-                  </h3>
-                  <ClipsPanel episodeId={episode.id} />
                 </div>
               </div>
             ) : (
