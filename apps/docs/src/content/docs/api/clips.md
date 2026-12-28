@@ -39,7 +39,7 @@ OK はふつうメインエージェントが付けます（[切り抜きの投�
 | POST | `/api/episodes/:id/clips/:clipId/upload-url` | 動画を置く Presigned URL（レイアウトごと） |
 | POST | `/api/episodes/:id/clips/:clipId/versions` | 描いた版を登録する（生成側から） |
 | POST | `/api/episodes/:id/clips/:clipId/posts/:target` | 投稿先の結果を付ける（手で出した / もう一度試す） |
-| GET | `/api/clips/pending` | 描画待ちのもの（手元が拾う） |
+| GET | `/api/clips/pending?font=brand` | 描画待ちのもの |
 
 ## 状態
 
@@ -157,7 +157,10 @@ OK はふつうメインエージェントが付けます（[切り抜きの投�
 
 ## 描画
 
-### GET `/api/clips/pending`
+### GET `/api/clips/pending?font=brand`
+
+`font=brand` は「字幕の書体（じゅん501）で描ける」という名乗りです。付けないと、いつも空の一覧を返します。
+書体の無い古い道具が拾って、違う見た目の動画を上げるのを防ぐためです。
 
 ```json
 { "pending": [{ "episodeId": "285", "storageKey": "…", "clipId": "c1", "label": "…", "revision": 4 }] }

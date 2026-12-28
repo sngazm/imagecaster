@@ -714,7 +714,12 @@ clips.post("/:id/clips/:clipId/versions", async (c) => {
 });
 
 /**
- * 描画待ちのものを集める。手元の watch.py がこれを見て拾う。
+ * 描画待ちのものを集める。
+ *
+ * `?font=brand` を付けたときだけ中身を返す。じゅん501 で描けることを名乗らせるため。
+ * 自宅の WSL の古いタイマーが、いまも 1 時間おきに素の URL を叩いている。中身を渡すと、
+ * 見出しも CG も無い古い見た目で描いて版の置き場所へ上げてしまい、Mac より先に登録されれば
+ * それが投稿される（2026-12-28 に #297 で実際に描かれた。登録は Mac が先だった）。
  */
 export const pendingClips = new Hono<{ Bindings: Env }>();
 
@@ -763,6 +768,8 @@ export async function scanClipQueues(
 }
 
 pendingClips.get("/pending", async (c) => {
+  const visible = (pending: PendingClip[]) =>
+    c.json({ pending: c.req.query("font") === "brand" ? pending : [] });
   const index = await getIndex(c.env);
 
   // 索引があれば、載っているものだけを読む。手元は 1 時間おきに叩くので、
@@ -778,7 +785,7 @@ pendingClips.get("/pending", async (c) => {
         return clip ? toPending(ep, clip) : [];
       })
     );
-    return c.json({ pending: found.flat() });
+    return visible(found.flat());
   }
 
   // 未構築。ここで一度だけ全件走査して覚える
@@ -791,5 +798,5 @@ pendingClips.get("/pending", async (c) => {
     `[clips-pending] Built clip queues from a full scan: ${renderIds.length} to render, ${postIds.length} to post`
   );
 
-  return c.json({ pending });
+  return visible(pending);
 });

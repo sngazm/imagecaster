@@ -282,7 +282,7 @@ uv run --with playwright python scripts/glyph-parity.py
 | PUT | `/api/episodes/:id/clips/:clipId/status` | OK（投稿日時・本文・投稿先つき）／取り消し／ボツ |
 | POST | `/api/episodes/:id/clips/:clipId/upload-url` | 動画を置く先を渡す（レイアウトごと） |
 | POST | `/api/episodes/:id/clips/:clipId/versions` | 生成側が描いた版を登録する |
-| GET | `/api/clips/pending` | 描画待ち（`approved`）の切り抜き。手元が拾う |
+| GET | `/api/clips/pending?font=brand` | 描画待ち（`approved`）の切り抜き。`font=brand` が無ければ空 |
 
 動画そのものは R2 の公開 URL から直接読む。音声と同じ扱いで、Worker を通さない。
 **上げるほうも通さない。** 数十 MB を Worker に流す理由がないので、Presigned URL を
