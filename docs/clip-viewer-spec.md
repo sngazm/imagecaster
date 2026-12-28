@@ -341,7 +341,8 @@ uv run --with playwright python scripts/glyph-parity.py
 
 ## 描画
 
-1. OK が出ると Worker が出来事 `clip.approved` を積み、メインエージェントが起きる（`ops/handlers/clips.md`）。
+1. OK はメインエージェントが見直したうえで付ける（2026-12-28 から人の OK を待たない。`ops/bin/clip-approve.mjs`）。
+   管理画面からも出せる。OK が出ると Worker が出来事 `clip.approved` を積み、メインエージェントが起きる（`ops/handlers/clips.md`）。
    文字起こしが済んだ最新の回は、同じエージェントが下書きまで作っておく（`ops/handlers/transcript.md`）
 2. `clip handoff` が出したコマンドを MeltaMacStudio で動かす（じゅん501 が Mac にしか無い）。`clip render` が下書きを取り、区間の並びのとおりに繋いで、縦・横・正方形で
    描く。**区切りも文字も決め直さない。** LLM は呼ばない。判断が無いので Claude Code も開かない

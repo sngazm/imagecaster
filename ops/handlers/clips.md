@@ -2,7 +2,8 @@
 
 ## clip.approved
 
-管理画面で切り抜きに OK が出た（`data.clipId` / `data.revision`）。下書きのとおりに描いて上げる。
+切り抜きに OK が付いた（`data.clipId` / `data.revision`）。付けるのはふつう [cg.md](cg.md) の `clip-approve.mjs` で、
+あずまさんが管理画面で出すこともある。下書きのとおりに描いて上げる。
 区切りも文字も決め直さない。判断は要らない。
 
 書体（じゅん501、2026-12-22 決定）は MeltaMacStudio にだけ入っている。サーバーで使うのは別契約なのでクラウドへは写さず、描くのは Mac。
@@ -25,8 +26,10 @@
      `failed` で閉じ、Discord の回スレッドに「cN は文字起こしが変わったので下書きを作り直します」と書いて、
      [transcript.md](transcript.md) の手順 4 でその 1 本だけ作り直して同じ番号に置く（`--clip cN`）
 3. 横長の 1 本（`https://cast-bucket.image.club/episodes/<storageKey>/clips/<clipId>/v<n>/landscape.mp4`）から
-   数枚切り出して見る（字幕が丸ゴシックの じゅん501 か・画像が出ているか・字幕が切れていないか）。
-4. 投稿の予定が入っていなければ、下の「投稿の枠」で時刻を決め、`PUT /api/episodes/<id>/clips/<clipId>/status`
+   数枚切り出して見る（字幕が丸ゴシックの じゅん501 か・画像と CG が出ているか・字幕が切れていないか）。
+   だめなら `PUT …/status` に `{"status":"draft"}` で OK を取り消し（予定の時刻は残る）、下書きを直して
+   `node ops/bin/clip-approve.mjs <episodeId> cN` で同じ時刻のまま OK を付け直し、描き直す。
+4. 投稿の予定は `clip-approve.mjs` が入れてある。管理画面で予定なしの OK が出たものだけ、下の「投稿の枠」で時刻を決め、`PUT /api/episodes/<id>/clips/<clipId>/status`
    ではなく R2 の `episodes/<storageKey>/clips/<clipId>/meta.json` の `publishAt` を書き換える（status に OK を
    出し直すと `clip.approved` がまた積まれて描き直しになる）。投稿先は Bluesky・Discord を横長で、投稿文は
    見出し 2 行を詰めた 1 行＋空白＋回 URL。Instagram（ストーリー、2026-12-27 あずまさん「次はインスタグラムに
@@ -50,6 +53,8 @@
 - ゲスト回は字幕の質が怪しいのでまだ出さない。過去回は話者別トラック（Nextcloud の record_<年>/<収録日>/）が
   ある回から作り、話者をトラックで確かめてから描く。
 
+OK と一緒に枠を入れるのは `node ops/bin/clip-approve.mjs`。過去回は `--noon` を付ける（昼の枠）。
+
 予約を足した・時刻を変えた・取り下げたときも、最後に `node ops/bin/clip-schedule.mjs` を走らせる。
 
 ### Mac への頼み方（Remote Control に渡す文）
@@ -71,6 +76,7 @@ WSL のタイマー（`scripts/watch.py --fix-only`）は、じゅん501 が無�
 予約投稿が失敗した（`data.target / attempts / error`）。
 
 1. `GET /api/episodes/<episodeId>/clips/<clipId>` で投稿先の状態と `error` を見る。
-2. 直せるもの（Instagram のトークン切れ、動画の形式など）は原因を書いてあずまさんに知らせる。
-   Bluesky・Instagram に手で出し直すのは、あずまさんの言葉があってから。
+2. 直せるもの（動画の形式など）は直して `POST …/clips/<clipId>/posts/<target>` の `retry` で出し直す（切り抜きは OK を
+   待たなくてよい）。先に投稿先を見て、実は出ていないかを確かめる（二重に出さない）。
+   Instagram のトークン切れのように鍵が要るものは、原因を書いてあずまさんに知らせる。
 3. `failed` / `done` と原因の一行で閉じる。

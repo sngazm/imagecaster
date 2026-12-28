@@ -26,6 +26,10 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
      かつその回の `transcription.completed` が未処理にも `done` にも無い → 積む
      （`node ops/bin/events.mjs add transcription.completed --episode <episodeId> --no-wake`。
      文字起こしのときは下書きで `skipped` になり、あとから予約された回を拾う。予約しただけでは出来事は積まれない）。
+   - 最新の回に、投稿の予定が無い `draft` の切り抜きがあり、その回の `transcription.completed` も `clip.cg_needed` も
+     未処理に無い → 途中で止まった分。CG が入っていれば [handlers/cg.md](handlers/cg.md) の手順 5 から続ける
+     （CG が無ければ `clip.cg_needed` を積み直す）。予定が入ったまま `draft` のものは、あずまさんが OK を
+     取り消したものなので触らない。
    - 公開予定のショート動画の一覧を書き出す: `node ops/bin/clip-schedule.mjs`（約 1 分。プロジェクトのページ
      「公開予定のショート動画」がこれを読む。失敗しても一覧が古いままになるだけなので、ほかの作業は続ける）。
 4. 未処理を古い順に 1 件ずつ:
@@ -43,10 +47,10 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `rx.done` | [handlers/candidates.md](handlers/candidates.md) | 文字起こし → 削除候補 → 管理画面と Discord |
 | `editing.submitted` | [handlers/roughcut.md](handlers/roughcut.md) | 粗編集を作って収録フォルダに置く |
 | `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
-| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 5 本くらい選んで下書きを管理画面に置く |
+| `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 5 本くらい選んで下書きを管理画面に置く（OK は待たずに CG・描画へ進む） |
 | `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
-| `clip.cg_needed` | [handlers/cg.md](handlers/cg.md) | 切り抜きの CG を MeltaMacStudio に頼み、届いたら下書きに足す（Mac に届かなければ閉じずに見回りで再挑戦） |
+| `clip.cg_needed` | [handlers/cg.md](handlers/cg.md) | 切り抜きの CG を MeltaMacStudio に頼み、届いたら下書きに足し、見直して OK と投稿の予定を付ける（Mac に届かなければ閉じずに見回りで再挑戦） |
 | `clip.approved` | [handlers/clips.md](handlers/clips.md) | 下書きのとおりに縦・横・正方形をMeltaMacStudio に描いてもらい、版として登録する |
 | `clip.post_failed` | [handlers/clips.md](handlers/clips.md) | 原因を見て、直せるなら直す。無理なら聞く |
 | `episode.audio_uploaded` / `discord.command` | — | まだ担当が無い。`skipped "担当なし"` で閉じる |
@@ -58,7 +62,9 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 
 - 一人称は「私」。おだてる表現は使わない。
 - **Nextcloud は新しいファイルを置くだけ**。上書き・削除・改名はしない（WebDAV は `Overwrite: F`）。
-- **公開サイトへの反映と Bluesky の投稿は、あずまさんの言葉があってから**。言われた範囲の取り下げ・予約の差し替えは聞き直さない。
+- **切り抜き動画は、あずまさんの OK を待たずに出す**（2026-12-28 あずまさん「基本動画はもう普通に、俺の OK なしで
+  出してもらって大丈夫です。切り抜き動画について」）。人が見ない分、[handlers/cg.md](handlers/cg.md) の見直しを必ず通す。
+- **それ以外の Bluesky の投稿と公開サイトへの反映は、あずまさんの言葉があってから**。言われた範囲の取り下げ・予約の差し替えは聞き直さない。
 - 報告は Discord の #編集 の回のスレッド（「#296」の形。`scripts/discord.mjs` か `scripts/roughcut/build.py` が名前で探し、無ければ立てる）。
   終わったとき・失敗したときだけ短く。何もしなかった実行は何も投稿しない。
 - あずまさんの判断が要るときだけ、プロジェクトのスレッドで聞く（決める形にできるなら選択肢で）。
