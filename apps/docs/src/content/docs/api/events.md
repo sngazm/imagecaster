@@ -28,6 +28,7 @@ Worker・管理画面・手元の道具が「何が起きたか」を積み、�
 | `clip.approved` | Worker（切り抜きに OK） | `episodeId`、`data.clipId` |
 | `clip.post_failed` | Worker（切り抜きの予約投稿の失敗） | `episodeId`、`data.clipId / target / attempts / error` |
 | `clip.cg_needed` | エージェント（切り抜きの下書きを置いたあと） | `episodeId`、`data.clips`（`[{id, at, line, scene, color}]`）。MeltaMacStudio で CG を描いて下書きに足す |
+| `clip.stock_low` | エージェント（見回りの `ops/bin/clip-stock.mjs`） | `ep`・`episodeId`（次に切り抜きを作る過去回）、`data.free`（空いている枠）。過去回の切り抜きを 1 回ぶん作る |
 | `discord.command` | （予約。Discord の Interactions の受け口） | |
 
 ## 置き場所

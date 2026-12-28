@@ -53,7 +53,8 @@
 - ゲスト回は字幕の質が怪しいのでまだ出さない。過去回は話者別トラック（Nextcloud の record_<年>/<収録日>/）が
   ある回から作り、話者をトラックで確かめてから描く。
 
-OK と一緒に枠を入れるのは `node ops/bin/clip-approve.mjs`。過去回は `--noon` を付ける（昼の枠）。
+OK と一緒に枠を入れるのは `node ops/bin/clip-approve.mjs`。過去回は `--past` を付ける（昼の枠と、
+最新回が尽きた朝）。枠が切れる前に次の回を作り始めるのは、見回りの `ops/bin/clip-stock.mjs` と [stock.md](stock.md)。
 
 予約を足した・時刻を変えた・取り下げたときも、最後に `node ops/bin/clip-schedule.mjs` を走らせる。
 
