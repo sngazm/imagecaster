@@ -27,6 +27,7 @@ ops/
 ├── handlers/        # 出来事ごとの手順（rx.md, roughcut.md …）
 └── bin/
     ├── events.mjs        # 出来事の一覧・取りかかり・結果（API を叩くだけ）
+    ├── clip-approve.mjs  # 見直した切り抜きに OK を付け、空いた枠に予約する
     └── clip-schedule.mjs # これから出る切り抜きの一覧を書き出す（プロジェクトの一覧ページが読む）
 ```
 

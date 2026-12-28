@@ -192,9 +192,8 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | POST | /api/episodes/:id/clips/:clipId/posts/:target | 投稿先の結果を付ける（手で出した / もう一度試す） |
 | GET | /api/clips/pending | 描画待ちのもの（手元が拾う） |
 
-※ 描画は Worker ではできない（ffmpeg も素材も手元）。動画にする前に管理画面で音声と字幕を
-確かめて直し、OK が出たものだけを imagecaster-video が縦・横・正方形で描く。最新回の文字起こしが
-済むとメインエージェントが下書きを 3 本置き（`ops/handlers/transcript.md`）、CG のカットインは MeltaMacStudio の Blender に頼んで届きしだい下書きに足し（`ops/handlers/cg.md`）、OK が出ると同じエージェントが
+※ 描画は Worker ではできない（ffmpeg も素材も手元）。OK が付いた下書きだけを imagecaster-video が縦・横・正方形で描く。最新回の文字起こしが
+済むとメインエージェントが下書きを 5 本くらい置き（`ops/handlers/transcript.md`）、CG のカットインは MeltaMacStudio の Blender に頼んで届きしだい下書きに足し、見直して OK と投稿の予定まで付ける（`ops/handlers/cg.md`・`ops/bin/clip-approve.mjs`。あずまさんの OK は待たない。管理画面では投稿前なら直す・取り消すができる）。続けて同じエージェントが
 MeltaMacStudio に描かせて登録する（字幕の書体 じゅん501 が Mac にしか無い。`ops/handlers/clips.md`）。
 字幕はプレビューと動画で同じ座標に出す（`clipGlyphs.ts` ⇔ 向こうの `glyphs.py`。変えたら
 向こうの `scripts/glyph-parity.py` を通す）。詳細は `docs/clip-viewer-spec.md`
