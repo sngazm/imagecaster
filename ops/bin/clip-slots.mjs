@@ -13,7 +13,7 @@ export const MORNINGS = 5;
 /** 描いて登録するまでの余裕。これより近い枠には入れない */
 export const LEAD = 3 * HOUR;
 /** 過去回を朝に入れてよいのはこの先まで。遠くまで埋めると、次の最新回の朝とぶつかる */
-const PAST_MORNING_AHEAD = 3 * DAY;
+export const PAST_MORNING_AHEAD = 3 * DAY;
 
 export async function call(method, path, body) {
   const res = await fetch(`${API}${path}`, {
