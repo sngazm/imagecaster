@@ -54,6 +54,12 @@ describe("出来事を積む・拾う・閉じる", () => {
     expect(((await res.json()) as Ev).type).toBe("clip.cg_needed");
   });
 
+  it("過去回の切り抜きの在庫切れ（見回りが積む）を受け取る", async () => {
+    const res = await post({ type: "clip.stock_low", ep: 292, episodeId: "292", by: "agent" });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as Ev).type).toBe("clip.stock_low");
+  });
+
   it("知らない種類や壊れた値は断る", async () => {
     expect((await post({ type: "nope" })).status).toBe(400);
     expect((await post({ type: "rx.done", ep: "abc" })).status).toBe(400);

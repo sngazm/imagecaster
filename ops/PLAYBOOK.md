@@ -30,6 +30,9 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
      未処理に無い → 途中で止まった分。CG が入っていれば [handlers/cg.md](handlers/cg.md) の手順 5 から続ける
      （CG が無ければ `clip.cg_needed` を積み直す）。予定が入ったまま `draft` のものは、あずまさんが OK を
      取り消したものなので触らない。
+   - 過去回の切り抜きの在庫を見る: `node ops/bin/clip-stock.mjs --add`。この先 4 日の枠（昼 12:00 と、最新回が尽きた朝
+     8:00）に空きがあり、作っている途中のものも無ければ、次の回の `clip.stock_low` が積まれる（手順 4 で続けて拾う）。
+     「次に作れる過去回がありません」と出たら、プロジェクトのスレッドであずまさんに聞く。
    - 公開予定のショート動画の一覧を書き出す: `node ops/bin/clip-schedule.mjs`（約 1 分。プロジェクトのページ
      「公開予定のショート動画」がこれを読む。失敗しても一覧が古いままになるだけなので、ほかの作業は続ける）。
 4. 未処理を古い順に 1 件ずつ:
@@ -51,6 +54,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
 | `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
 | `clip.cg_needed` | [handlers/cg.md](handlers/cg.md) | 切り抜きの CG を MeltaMacStudio に頼み、届いたら下書きに足し、見直して OK と投稿の予定を付ける（Mac に届かなければ閉じずに見回りで再挑戦） |
+| `clip.stock_low` | [handlers/stock.md](handlers/stock.md) | 過去回の切り抜きを 1 回ぶん作る（昼の枠が切れる前に。見回りの `clip-stock.mjs` が積む） |
 | `clip.approved` | [handlers/clips.md](handlers/clips.md) | 下書きのとおりに縦・横・正方形をMeltaMacStudio に描いてもらい、版として登録する |
 | `clip.post_failed` | [handlers/clips.md](handlers/clips.md) | 原因を見て、直せるなら直す。無理なら聞く |
 | `episode.audio_uploaded` / `discord.command` | — | まだ担当が無い。`skipped "担当なし"` で閉じる |
