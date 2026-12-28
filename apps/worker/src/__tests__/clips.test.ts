@@ -70,7 +70,7 @@ describe("Clips API", () => {
     send("PUT", `/${clipId}/status`, { status: "approved", ...extra });
 
   const myPending = async () => {
-    const res = await SELF.fetch("http://localhost/api/clips/pending");
+    const res = await SELF.fetch("http://localhost/api/clips/pending?font=brand");
     expect(res.status).toBe(200);
     const { pending } = await res.json();
     return pending.filter((p: { episodeId: string }) => p.episodeId === episodeId);
@@ -349,6 +349,14 @@ describe("Clips API", () => {
       expect(clip.latest).toBe(1);
       expect(clip.versions[0]).toMatchObject({ n: 1, revision: 1, storyParts: 2 });
       expect(await myPending()).toHaveLength(0);
+    });
+
+    it("じゅん501 で描けると名乗らない道具には、描画待ちを渡さない", async () => {
+      await placeDraft();
+      await approve();
+      expect(await myPending()).toHaveLength(1);
+      const res = await SELF.fetch("http://localhost/api/clips/pending");
+      expect((await res.json<{ pending: unknown[] }>()).pending).toEqual([]);
     });
 
     it("OK と違う revision を描いた版は受け取らない", async () => {

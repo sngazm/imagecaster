@@ -190,7 +190,7 @@ await jwtVerify(jwt, JWKS, { audience: ACCESS_AUD });
 | POST | /api/episodes/:id/clips/:clipId/upload-url | 動画を置く Presigned URL（レイアウトごと） |
 | POST | /api/episodes/:id/clips/:clipId/versions | 描いた版を登録する（生成側から） |
 | POST | /api/episodes/:id/clips/:clipId/posts/:target | 投稿先の結果を付ける（手で出した / もう一度試す） |
-| GET | /api/clips/pending | 描画待ちのもの（手元が拾う） |
+| GET | /api/clips/pending?font=brand | 描画待ちのもの（font=brand を付けないと空を返す） |
 
 ※ 描画は Worker ではできない（ffmpeg も素材も手元）。OK が付いた下書きだけを imagecaster-video が縦・横・正方形で描く。最新回の文字起こしが
 済むとメインエージェントが下書きを 5 本くらい置き（`ops/handlers/transcript.md`）、CG のカットインは MeltaMacStudio の Blender に頼んで届きしだい下書きに足し、見直して OK と投稿の予定まで付ける（`ops/handlers/cg.md`・`ops/bin/clip-approve.mjs`。あずまさんの OK は待たない。管理画面では投稿前なら直す・取り消すができる）。続けて同じエージェントが
