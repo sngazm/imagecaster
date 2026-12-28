@@ -27,7 +27,8 @@
      「CG は Mac に届かないので、次の見回りで描きます」と 1 回だけ書く（前に書いていれば書かない）。
    - 頼めたら、この実行はそこで終えてよい（出来事は閉じない）。Remote Control の報告で起こされたら 3 から続ける。
      報告が来ないまま実行が終わっても、印が外れたあとの見回りが 1 で拾う。
-3. 届いたものを見る: `cN_mid.png`（真ん中のコマ）を Read で開いて、計画どおりの情景か、人物が崩れていないかを見る。
+3. 届いたものを見る: `cN_mid.png`（真ん中のコマ）を Read で開いて、計画どおりの情景か、人物が崩れていないか、
+   頭が上 25% に掛かっていないか（横長では見出しの札に隠れる。#297 c2 で起きた）を見る。
    だめなら、どこを直すかを書いてその 1 本だけ頼み直す。
 4. 1 本ずつ R2 に置いて下書きに足す:
    - `URL=$(ops/bin/r2-put.sh cN.mp4 episodes/<storageKey>/cg/<回>-cN-$(date +%Y%m%d%H%M).mp4)`
@@ -63,7 +64,7 @@ MeltaMacStudio で Image Cast #<回> の切り抜き用 CG（6 秒）を <本数
 2. cg/bin/new.sh <回> で作業場所を作り、~/dev/imagecaster-cg/<回>/scenes.py に次の場面を関数 c1, c2 … として、Codex などに渡さず自分で書く。見本は cg/examples/s296.py と cg/examples/s295_opus.py、人物の組み方は cg/lib/parts.py。
    - cN（床の色 <color>）: <scene>（セリフ「<line>」の情景）
    …
-3. 1 本ずつ cg/bin/mid.sh <回> cN 0,90,179 <color> で試し描きし、work/mid/cN_*.png を自分の目で見る。何の場面か一目で分かるか、動作が 1 つか、腕や脚が崩れていないかを確かめ、だめなら直して描き直す。
+3. 1 本ずつ cg/bin/mid.sh <回> cN 0,90,179 <color> で試し描きし、work/mid/cN_*.png を自分の目で見る。何の場面か一目で分かるか、動作が 1 つか、頭・手・要の小物が上から 25%〜82% に収まっているか（上は見出しの札、下は字幕に隠れる）、腕や脚が崩れていないかを確かめ、だめなら直して描き直す。
 4. cg/bin/render.sh <回> cN <color> で本番を描く（3 本ずつ並べてよい）。最後に "cN DONE" が出れば完了。FAIL ならログを見て直す。
 5. 全部できたら video/cN.mp4 と video/cN_mid.png を、~/dev/imagecaster-transcriber のブランチ cg-transfer（無ければ origin/main から作る）に transfer/<回>/cg/ として commit して push する。受け渡し専用でマージしない。
 6. push したコミットの hash と、各本の所要時間を報告する。
