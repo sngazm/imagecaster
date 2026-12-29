@@ -8,7 +8,7 @@
 // 移さずに新しく作ると、朝が 1 つ空くたびに 1 回ぶん作ることになり、昼の予約だけが伸びていく。
 // この先 4 日の過去回の枠（昼 12:00 と、最新回が尽きた朝 8:00）に空きがあれば「少ない」。
 // 作るのは 1 回ぶんずつ。次の回は、切り抜きをまだ出していない過去回のうち番号の大きい順で、
-// 話者別トラックがあずま・鉄塔の 2 本だけの回（ゲスト回と、話者を確かめられない回は出さない）。
+// ゲスト回でないもの。話者別トラックの無い回も選ぶ（clip-refresh.py がモデルで声を分けて名前を付ける）。
 //
 // 環境変数: CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET、CLOUDFLARE_API_TOKEN（予約の時刻を書き換える）
 
@@ -32,6 +32,13 @@ const OBJECTS = `https://api.cloudflare.com/client/v4/accounts/${
 
 const HORIZON = 4 * DAY;
 const HOSTS = ["あずま", "鉄塔"];
+/**
+ * 話者別トラックが無い回のうち、2 人以外の声が入っているもの。声を分けるモデルは 2 人の声しか知らないので出さない。
+ * 2026-12-29 に題名と概要から拾った。作り始めてからゲスト回だと分かったら、ここに足す（足さないとまた選ばれる）
+ */
+const GUESTS = new Set([
+  28, 29, 34, 45, 52, 64, 66, 77, 78, 125, 133, 157, 165, 186, 206, 231, 261, 264, 279, 280,
+]);
 
 const add = process.argv.includes("--add");
 const { episodes } = await call("GET", "/episodes");
@@ -126,13 +133,14 @@ async function reschedule(episodeId, clipId, at) {
 
 async function firstEligible() {
   const candidates = past
-    .filter((e) => e.publishStatus === "published" && e.transcribeStatus === "completed")
+    .filter((e) => e.publishStatus === "published" && ["completed", "skipped"].includes(e.transcribeStatus))
+    .filter((e) => !GUESTS.has(Number(e.id)))
     .filter((e) => byEpisode.get(e.id).length === 0 || !byEpisode.get(e.id).some(used))
     .sort((a, b) => Number(b.id) - Number(a.id));
   for (const e of candidates) {
     const { speakerTrackFiles } = await call("GET", `/episodes/${e.id}`);
     const labels = (speakerTrackFiles ?? []).map((t) => t.label);
-    if (labels.length === HOSTS.length && HOSTS.every((h) => labels.includes(h))) return e;
+    if (labels.length === 0 || (labels.length === HOSTS.length && HOSTS.every((h) => labels.includes(h)))) return e;
   }
   return null;
 }
