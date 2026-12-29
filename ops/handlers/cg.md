@@ -16,7 +16,7 @@
 ## 手順
 
 1. **もう届いていないか先に見る**（前の実行が頼んだ分が届いていることがある）:
-   `git ls-remote https://github.com/sngazm/imagecaster-transcriber cg-transfer` があれば取ってきて
+   `git ls-remote https://github.com/sngazm/imagecaster-transcriber claude/cg-transfer-<回>` があれば取ってきて
    `transfer/<回>/cg/cN.mp4` を探す。全部そろっていれば 4 へ。
 2. MeltaMacStudio に頼む。`start_remote_control`（`environment_id` は `env_01BWPRpYxUV4dy45rJ8hgK5e`、
    フォルダ `/Users/sngazm/dev`、`model` は `claude-opus-5-6`）に、下の「Mac への頼み方」を埋めて渡す。
@@ -66,6 +66,6 @@ MeltaMacStudio で Image Cast #<回> の切り抜き用 CG（6 秒）を <本数
    …
 3. 1 本ずつ cg/bin/mid.sh <回> cN 0,90,179 <color> で試し描きし、work/mid/cN_*.png を自分の目で見る。何の場面か一目で分かるか、動作が 1 つか、頭・手・要の小物が上から 25%〜82% に収まっているか（上は見出しの札、下は字幕に隠れる）、腕や脚が崩れていないかを確かめ、だめなら直して描き直す。
 4. cg/bin/render.sh <回> cN <color> で本番を描く（3 本ずつ並べてよい）。最後に "cN DONE" が出れば完了。FAIL ならログを見て直す。
-5. 全部できたら video/cN.mp4 と video/cN_mid.png を、~/dev/imagecaster-transcriber のブランチ cg-transfer（無ければ origin/main から作る）に transfer/<回>/cg/ として commit して push する。受け渡し専用でマージしない。
+5. 全部できたら video/cN.mp4 と video/cN_mid.png を、~/dev/imagecaster-transcriber のブランチ claude/cg-transfer-<回>（無ければ origin/main から作る）に transfer/<回>/cg/ として、1 本できるごとに commit して push する。受け渡し専用でマージしない。描画を裏で走らせても、全部終わるまでターンを終えない。
 6. push したコミットの hash と、各本の所要時間を報告する。
 ```

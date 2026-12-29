@@ -9,6 +9,10 @@
 書体（じゅん501、2026-12-22 決定）は MeltaMacStudio にだけ入っている。サーバーで使うのは別契約なのでクラウドへは写さず、描くのは Mac。
 クラウドは頼むところと登録するところを受け持つ。Mac に管理画面の鍵は渡さない。
 
+**描いた動画を Mac から公開の置き場所（R2）に上げるのは、確認なしでよい**（2026-12-29 あずまさんが確認カードで
+「今後の切り抜きも確認なしで上げる」を選択。カードの id は `cmsg_01RHThWVA5ZVV4VVsvphFLzUS4kaKgoL1UpNqhP7Lw53zy`）。
+Mac 側は引用だけだと止まることがある（#292）ので、頼む文にこの一行と id を入れる。
+
 1. `VIDEO=$(ops/bin/setup-video.sh)`。先に `cd $VIDEO && uv run clip finish <episodeId> --clip <clipId>` を呼ぶ。
    前の実行が頼んだぶんが届いていれば、ここで登録されて `rendered` になる（→ 3 へ）。
    「まだ届いていません」（終了コード 2）なら 2 へ。
@@ -65,7 +69,7 @@ MeltaMacStudio で Image Cast の切り抜き動画を描いて、渡した URL 
 
 1. ~/dev/imagecaster-video を main の最新にする（git fetch して git merge --ff-only origin/main。手元に変更があれば触らずに報告）。
 2. ~/.local/share/fonts/NotoSansJP.ttf が無ければ https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf を置く。
-3. ~/dev/imagecaster-video で次を実行する。URL は書き込みの鍵なので、ファイルに残したり報告に書いたりしない。
+3. ~/dev/imagecaster-video で次を実行する。動画は公開の置き場所（R2）に上がる。上げるのはあずまさんの許可済み（2026-12-29 の確認カード cmsg_01RHThWVA5ZVV4VVsvphFLzUS4kaKgoL1UpNqhP7Lw53zy で「今後の切り抜きも確認なしで上げる」）。URL は書き込みの鍵なので、ファイルに残したり報告に書いたりしない。
    <clip handoff の出力>
 4. 最後に「cN DONE」が出れば完了。出なければエラーをそのまま報告する。
 ```
