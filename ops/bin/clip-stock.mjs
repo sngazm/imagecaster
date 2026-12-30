@@ -4,33 +4,20 @@
 //
 //   node ops/bin/clip-stock.mjs [--add]     --add を付けなければ見るだけ
 //
-// 先に、最新回が尽きた朝 8:00（3 日先まで）の空きへ、いちばん先の予約になっている過去回の 1 本を移す。
-// 移さずに新しく作ると、朝が 1 つ空くたびに 1 回ぶん作ることになり、昼の予約だけが伸びていく。
-// この先 4 日の過去回の枠（昼 12:00 と、最新回が尽きた朝 8:00）に空きがあれば「少ない」。
+// 昼 12:00 がこの先 4 日埋まっていないか、最新回が尽きた朝 8:00 の空きが 36 時間以内に迫っていれば「少ない」。
+// 1 回から作るのは昼の 2 本と、いま空いている朝のぶん（data.count）。数え方は clip-slots.mjs の pastStock。
+// 朝が 12 時間以内に迫っても空いているときだけ、いちばん先の予約になっている過去回の 1 本を移す。
 // 作るのは 1 回ぶんずつ。次の回は、切り抜きをまだ出していない過去回のうち番号の大きい順で、
 // ゲスト回でないもの。話者別トラックの無い回も選ぶ（clip-refresh.py がモデルで声を分けて名前を付ける）。
 //
 // 環境変数: CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET、CLOUDFLARE_API_TOKEN（予約の時刻を書き換える）
 
-import {
-  DAY,
-  HOUR,
-  LEAD,
-  MORNING,
-  PAST_MORNING_AHEAD,
-  allClips,
-  call,
-  jst,
-  latestEpisode,
-  pastSlots,
-  takenSlots,
-} from "./clip-slots.mjs";
+import { allClips, call, jst, latestEpisode, pastStock, takenSlots } from "./clip-slots.mjs";
 
 const OBJECTS = `https://api.cloudflare.com/client/v4/accounts/${
   process.env.CF_ACCOUNT_ID ?? "f79879b4bd3520260744db022329425d"
 }/r2/buckets/podcast-bucket/objects`;
 
-const HORIZON = 4 * DAY;
 const HOSTS = ["あずま", "鉄塔"];
 /**
  * 話者別トラックが無い回のうち、2 人以外の声が入っているもの。声を分けるモデルは 2 人の声しか知らないので出さない。
@@ -48,10 +35,7 @@ const taken = takenSlots(byEpisode);
 const now = Date.now();
 const past = episodes.filter((e) => /^\d+$/.test(e.id) && e.id !== latest.id);
 
-const isMorning = (t) => ((t + 9 * HOUR) % DAY) / HOUR === MORNING;
-for (const t of pastSlots(latest, now)) {
-  if (t > now + PAST_MORNING_AHEAD) break;
-  if (!isMorning(t) || taken.has(t)) continue;
+for (const t of pastStock(latest, now, taken).rescue) {
   const last = past
     .flatMap((e) => byEpisode.get(e.id).map((m) => ({ e, m })))
     .filter(({ m }) => m.status === "rendered" && Date.parse(m.publishAt ?? "") > t)
@@ -65,16 +49,12 @@ for (const t of pastSlots(latest, now)) {
   taken.add(t);
 }
 
-const free = [];
-for (const t of pastSlots(latest, now)) {
-  if (t > now + LEAD + HORIZON) break;
-  if (!taken.has(t)) free.push(t);
-}
-if (free.length === 0) {
-  console.log("在庫あり（この先 4 日の過去回の枠は埋まっている）");
+const { free, low, count } = pastStock(latest, now, taken);
+if (free.length > 0) console.log(`空いている枠: ${free.map(jst).join("、")}`);
+if (!low) {
+  console.log("在庫あり");
   process.exit(0);
 }
-console.log(`空いている枠: ${free.map(jst).join("、")}`);
 
 const { events } = await call("GET", "/events?status=open&limit=100");
 const open = events.find(
@@ -100,14 +80,14 @@ if (!next) {
   console.log("次に作れる過去回がありません。あずまさんに、どの回から出すかを聞いてください");
   process.exit(1);
 }
-console.log(`次に作る回: #${next.id} ${next.title}${stuck ? "（下書きの途中で止まっている）" : ""}`);
+console.log(`次に作る回: #${next.id} ${next.title}、${count} 本${stuck ? "（下書きの途中で止まっている）" : ""}`);
 if (add) {
   const { id } = await call("POST", "/events", {
     type: "clip.stock_low",
     ep: Number(next.id),
     episodeId: next.id,
     by: "agent",
-    data: { free: free.map((t) => new Date(t).toISOString()) },
+    data: { count, free: free.map((t) => new Date(t).toISOString()) },
     wake: false,
   });
   console.log(`clip.stock_low を積んだ: ${id}`);
