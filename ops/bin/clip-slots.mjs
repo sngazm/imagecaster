@@ -84,6 +84,50 @@ export function* pastSlots(latest, now) {
   }
 }
 
+/** 過去回 1 回から昼に出す本数。2 日ごとに回が変わる（2026-12-29 あずまさん「1 つの回から 2 本ずつ」） */
+export const NOONS_PER_EPISODE = 2;
+/** 昼がこの先これだけ埋まっていなければ、次の回を作り始める。作るのは半日ほどだが、Mac が寝ている日に備える */
+const NOON_STOCK = 4 * DAY;
+/** 空いた朝がここまで迫ったら、昼が足りていても作り始める。長くすると 2 日より短い間隔で回を使ってしまう */
+const MORNING_STOCK = 36 * HOUR;
+/** 空いた朝がここまで迫っても埋まっていなければ、予約済みの 1 本を移す */
+const MORNING_RESCUE = 12 * HOUR;
+
+export const isMorning = (t) => ((t + 9 * HOUR) % DAY) / HOUR === MORNING;
+
+/**
+ * 過去回の在庫。low なら次の回を count 本作る。昼の 2 本に、いま空いている朝のぶんを同じ回から足す。
+ * 朝のぶんを別の回から作ると、文字起こしの取り直し（ElevenLabs）が増える。rescue は、作るのが間に合わない朝
+ */
+export function pastStock(latest, now, taken) {
+  const mornings = [];
+  const noons = [];
+  for (const t of pastSlots(latest, now)) {
+    if (t > now + LEAD + NOON_STOCK) break;
+    if (!taken.has(t)) (isMorning(t) ? mornings : noons).push(t);
+  }
+  return {
+    free: [...mornings, ...noons].sort((a, b) => a - b),
+    low: noons.length > 0 || mornings.some((t) => t <= now + MORNING_STOCK),
+    count: NOONS_PER_EPISODE + mornings.length,
+    rescue: mornings.filter((t) => t <= now + MORNING_RESCUE),
+  };
+}
+
+/** 過去回の 1 本を入れる枠。昼に noonsUsed 本入れた回の残りは、空いている朝へ。朝が無ければ昼 */
+export function pastSlotFor(latest, now, taken, noonsUsed) {
+  let noon;
+  for (const t of pastSlots(latest, now)) {
+    if (taken.has(t)) continue;
+    if (isMorning(t)) {
+      if (noonsUsed >= NOONS_PER_EPISODE) return t;
+    } else {
+      noon ??= t;
+      if (noonsUsed < NOONS_PER_EPISODE || t > now + PAST_MORNING_AHEAD) return noon;
+    }
+  }
+}
+
 export function jst(t) {
   return new Date(t).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "short" });
 }
