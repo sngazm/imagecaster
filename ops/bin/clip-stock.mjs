@@ -7,8 +7,9 @@
 // 昼 12:00 がこの先 4 日埋まっていないか、最新回が尽きた朝 8:00 の空きが 36 時間以内に迫っていれば「少ない」。
 // 1 回から作るのは昼の 2 本と、いま空いている朝のぶん（data.count）。数え方は clip-slots.mjs の pastStock。
 // 朝が 12 時間以内に迫っても空いているときだけ、いちばん先の予約になっている過去回の 1 本を移す。
-// 作るのは 1 回ぶんずつ。次の回は、切り抜きをまだ出していない過去回のうち番号の大きい順で、
-// ゲスト回でないもの。話者別トラックの無い回も選ぶ（clip-refresh.py がモデルで声を分けて名前を付ける）。
+// 作るのは 1 回ぶんずつ。次の回は、切り抜きをまだ出していない過去回の中から毎回くじで選ぶ
+// （2026-12-31 あずまさん「過去回はもっとランダムで昔の回が出るようにしたいな」）。ゲスト回は出さない。
+// 話者別トラックの無い昔の回も選ぶ（clip-refresh.py が 2 人の声を分けるモデルで名前を付ける）。
 //
 // 環境変数: CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET、CLOUDFLARE_API_TOKEN（予約の時刻を書き換える）
 
@@ -24,7 +25,7 @@ const HOSTS = ["あずま", "鉄塔"];
  * 2026-12-29 に題名と概要から拾った。作り始めてからゲスト回だと分かったら、ここに足す（足さないとまた選ばれる）
  */
 const GUESTS = new Set([
-  28, 29, 34, 45, 52, 64, 66, 77, 78, 125, 133, 157, 165, 186, 206, 231, 261, 264, 279, 280,
+  28, 29, 34, 45, 52, 64, 66, 77, 78, 100, 125, 133, 157, 165, 186, 206, 231, 261, 264, 279, 280,
 ]);
 
 const add = process.argv.includes("--add");
@@ -75,7 +76,7 @@ const stuck = past.find((e) => {
   const clips = byEpisode.get(e.id);
   return clips.some(unfinished) && !clips.some(used);
 });
-const next = stuck ?? (await firstEligible());
+const next = stuck ?? (await drawEpisode());
 if (!next) {
   console.log("次に作れる過去回がありません。あずまさんに、どの回から出すかを聞いてください");
   process.exit(1);
@@ -111,13 +112,16 @@ async function reschedule(episodeId, clipId, at) {
   if (!put.ok) throw new Error(`meta.json を書けません: ${put.status}`);
 }
 
-async function firstEligible() {
+/** 出していない過去回から 1 つ引く。積んだ出来事に回が入るので、引き直しで変わるのは積む前だけ */
+async function drawEpisode() {
   const candidates = past
     .filter((e) => e.publishStatus === "published" && ["completed", "skipped"].includes(e.transcribeStatus))
     .filter((e) => !GUESTS.has(Number(e.id)))
     .filter((e) => byEpisode.get(e.id).length === 0 || !byEpisode.get(e.id).some(used))
-    .sort((a, b) => Number(b.id) - Number(a.id));
-  for (const e of candidates) {
+    .map((e) => ({ e, lot: Math.random() }))
+    .sort((a, b) => a.lot - b.lot);
+  console.log(`候補: ${candidates.length} 回`);
+  for (const { e } of candidates) {
     const { speakerTrackFiles } = await call("GET", `/episodes/${e.id}`);
     const labels = (speakerTrackFiles ?? []).map((t) => t.label);
     if (labels.length === 0 || (labels.length === HOSTS.length && HOSTS.every((h) => labels.includes(h)))) return e;
