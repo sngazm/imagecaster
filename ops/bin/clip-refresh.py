@@ -19,6 +19,8 @@
 - 話者別トラックがある回はそれを、無い回は完成版の音声を専用のモデルであずまと鉄塔に分けたものを、
   トラックの zip として上げる。そのうえで取り直しを頼むと、WSL の文字起こしマシンがいつもの手順
   （Scribe → 話者名 → 読み物として整える）で起こし、公開の文字起こしを置き換える
+- 配信を移す前の回は、音声が移す前の置き場所にしか無い。描く道具と管理画面のプレビューが読めるよう、
+  episodes/<storageKey>/audio.mp3 に写す（配信で使う URL は変えない）
 - 前の文字起こしは KEEP に残す。ElevenLabs の消費は 39 分の回で約 810 クレジット
 - トラックが無い回は、声を分けるのに音声の長さの半分くらいの時間がかかる。前面で動かすと時間切れに
   なるので、裏で動かして待つ。途中で止まっても、もう一度動かせば続きから進む
@@ -154,10 +156,7 @@ def upload_tracks(number: str, meta: dict, work: Path) -> None:
     with zipfile.ZipFile(zipped, "w", zipfile.ZIP_STORED) as z:
         for track, path in paths.items():
             z.write(path, f"Track{track}.m4a")
-    subprocess.run(
-        [str(HERE.parent / "r2-put.sh"), str(zipped), f"episodes/{meta['storageKey']}/tracks.zip", "application/zip"],
-        check=True, stdout=subprocess.DEVNULL,
-    )
+    put(zipped, f"episodes/{meta['storageKey']}/tracks.zip", "application/zip")
     speakers = [{"track": t, "label": label} for t, label in tracks.items()]
     for _ in range(5):
         try:
@@ -168,6 +167,16 @@ def upload_tracks(number: str, meta: dict, work: Path) -> None:
                 raise
             time.sleep(5)
     raise SystemExit("トラックの zip が見えません。もう一度動かす")
+
+
+def put(path: Path, key: str, mime: str) -> None:
+    subprocess.run([str(HERE.parent / "r2-put.sh"), str(path), key, mime], check=True, stdout=subprocess.DEVNULL)
+
+
+def copy_audio(meta: dict, work: Path) -> None:
+    if not meta["audioUrl"]:
+        audio = download(meta["sourceAudioUrl"], work / "audio.mp3")
+        put(audio, f"episodes/{meta['storageKey']}/audio.mp3", "audio/mpeg")
 
 
 def keep_previous(meta: dict) -> None:
@@ -216,6 +225,7 @@ def main() -> None:
         work = WORK / meta["storageKey"]
         work.mkdir(parents=True, exist_ok=True)
         keep_previous(meta)
+        copy_audio(meta, work)
         upload_tracks(number, meta, work)
         call("POST", f"/episodes/{number}/retranscribe")
     print("文字起こしマシンを待つ", flush=True)
