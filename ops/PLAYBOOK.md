@@ -30,6 +30,8 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
      未処理に無い → 途中で止まった分。CG が入っていれば [handlers/cg.md](handlers/cg.md) の手順 5 から続ける
      （CG が無ければ `clip.cg_needed` を積み直す）。予定が入ったまま `draft` のものは、あずまさんが OK を
      取り消したものなので触らない。
+   - 公開された回で、お知らせをまだ見ていないものを拾う: `node ops/bin/site-news.mjs pending --add`
+     （管理画面からすぐ公開した回は `episode.published` が積まれないので、ここで積む。手順 4 で続けて拾う）。
    - 過去回の切り抜きの在庫を見る: `node ops/bin/clip-stock.mjs --add`。昼 12:00 の予約が 4 日以内に
      切れるか、最新回が尽きた朝 8:00 の空きが迫っていて、作っている途中のものも無ければ、次の回の
      `clip.stock_low` が積まれる（手順 4 で続けて拾う。昼は 1 回 2 本で、2 日ごとに回が変わる）。作るのが
@@ -54,7 +56,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 | `roughcut.done` | [handlers/draft.md](handlers/draft.md) | 新しい回の下書きを作り、参考リンクの候補を入れる |
 | `transcription.completed` | [handlers/transcript.md](handlers/transcript.md) | 最新の予約中・公開済みの回なら、切り抜きを 5 本くらい選んで下書きを管理画面に置く（OK は待たずに CG・描画へ進む） |
 | `review.ready` | [handlers/review.md](handlers/review.md) | 参考リンクの候補・文字起こしの確認・置換の提案を Discord に流す |
-| `episode.published` | [handlers/published.md](handlers/published.md) | 反映の確認（いまは記録だけ） |
+| `episode.published` | [handlers/published.md](handlers/published.md) | その回で話した活動を image.club のお知らせに載せ、Discord に事後報告する |
 | `clip.cg_needed` | [handlers/cg.md](handlers/cg.md) | 切り抜きの CG を MeltaMacStudio に頼み、届いたら下書きに足し、見直して OK と投稿の予定を付ける（Mac に届かなければ閉じずに見回りで再挑戦） |
 | `clip.stock_low` | [handlers/stock.md](handlers/stock.md) | 過去回の文字起こしを ElevenLabs で取り直して話者名を付け、切り抜きを 1 回ぶん作る（昼の枠が切れる前に。見回りの `clip-stock.mjs` が積む） |
 | `clip.approved` | [handlers/clips.md](handlers/clips.md) | 下書きのとおりに縦・横・正方形をMeltaMacStudio に描いてもらい、版として登録する |
@@ -70,6 +72,8 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
 - **Nextcloud は新しいファイルを置くだけ**。上書き・削除・改名はしない（WebDAV は `Overwrite: F`）。
 - **切り抜き動画は、あずまさんの OK を待たずに出す**（2026-12-28 あずまさん「基本動画はもう普通に、俺の OK なしで
   出してもらって大丈夫です。切り抜き動画について」）。人が見ない分、[handlers/cg.md](handlers/cg.md) の見直しを必ず通す。
+- **image.club のお知らせも、OK を待たずに出して事後報告する**（2027-01-01 あずまさん「自動更新は出すところまでやって、
+  事後報告にしてほしい」）。載せてよいものは [handlers/published.md](handlers/published.md) の条件に限る。
 - **それ以外の Bluesky の投稿と公開サイトへの反映は、あずまさんの言葉があってから**。言われた範囲の取り下げ・予約の差し替えは聞き直さない。
 - 報告は Discord の #編集 の回のスレッド（「#296」の形。`scripts/discord.mjs` か `scripts/roughcut/build.py` が名前で探し、無ければ立てる）。
   終わったとき・失敗したときだけ短く。何もしなかった実行は何も投稿しない。
@@ -91,6 +95,7 @@ Image Cast の収録から公開・切り抜きまでの「次の一手」を受
   （環境変数 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）。urllib は User-Agent を付けないと 403。
 - Nextcloud: WebDAV（`NEXTCLOUD_URL` / `NEXTCLOUD_USER` / `NEXTCLOUD_APP_PASSWORD`）。
   収録は `2020_ImageCast/record/record_<年>/<収録日>/`。
+- image.club（WordPress）: `ops/bin/site-news.mjs`。認証は環境の Network secret が自動で付ける。
 - Discord: Bot（`DISCORD_BOT_TOKEN`）。#編集 は `1582541253034250391`。
 - ElevenLabs Scribe（`ELEVENLABS_API_KEY`）。
 - Pasokon-M4 の Remote Control: `folder` は `/Users/sngazm/dev/imagecaster`（同じパスで `Pasokon-M4` のもの）。
