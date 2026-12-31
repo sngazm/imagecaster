@@ -9,18 +9,26 @@
 書体（じゅん501、2026-12-22 決定）は MeltaMacStudio にだけ入っている。サーバーで使うのは別契約なのでクラウドへは写さず、描くのは Mac。
 クラウドは頼むところと登録するところを受け持つ。Mac に管理画面の鍵は渡さない。
 
-**描いた動画を Mac から公開の置き場所（R2）に上げるのは、確認なしでよい**（2026-12-29 あずまさんが確認カードで
-「今後の切り抜きも確認なしで上げる」を選択。カードの id は `cmsg_01RHThWVA5ZVV4VVsvphFLzUS4kaKgoL1UpNqhP7Lw53zy`）。
-Mac 側は引用だけだと止まることがある（#292）ので、頼む文にこの一行と id を入れる。
+**Mac は公開の置き場所（R2）に上げない。描いた動画は非公開のリポジトリ（imagecaster-transcriber のブランチ
+`claude/clip-transfer-<回>`）に push し、上げるのはクラウド**（2027-01-01 あずまさん「ok」。Mac から直に上げる形は、
+Mac の自動の確認が毎回止め、そのたびにカードを押してもらうことになっていた）。
 
-1. `VIDEO=$(ops/bin/setup-video.sh)`。先に `cd $VIDEO && uv run clip finish <episodeId> --clip <clipId>` を呼ぶ。
-   前の実行が頼んだぶんが届いていれば、ここで登録されて `rendered` になる（→ 3 へ）。
-   「まだ届いていません」（終了コード 2）なら 2 へ。
-2. `uv run clip handoff <episodeId> --clip <clipId>` が、Mac で動かすコマンドを出す（動画を置く先の URL つき。
-   **1 時間で切れる**ので、頼む直前に出す。URL は書き込みの鍵なので Discord やコミットに書かない）。
+1. `VIDEO=$(ops/bin/setup-video.sh)`。先に、前の実行が頼んだぶんが届いていないかを見る（下の「受け取る」）。
+   届いていれば登録されて `rendered` になる（→ 3 へ）。「まだ届いていません」（終了コード 2）かブランチが無ければ 2 へ。
+2. `cd $VIDEO && uv run clip handoff <episodeId> --clip <clipId>` が、Mac で動かすコマンドを出す。
    MeltaMacStudio の Remote Control（`environment_id` は `env_01BWPRpYxUV4dy45rJ8hgK5e`、フォルダ
-   `/Users/sngazm/dev`）に、下の「Mac への頼み方」に入れて渡す。
-   - 待つ間は `clip finish` を 1 分おきくらいに呼んで、届いたら登録する。報告が来るのを待たない（3 本で 5 分前後）
+   `/Users/sngazm/dev`）に、下の「Mac への頼み方」に入れて渡す。何本かあれば 1 回にまとめる。
+   - 待つ間は「受け取る」を 1 分おきくらいに試し、届いたら登録する。報告が来るのを待たない（3 本で 5 分前後）
+   - **受け取る**（作業用の空のフォルダ `<受け取り先>` で）:
+     ```bash
+     git init -q <受け取り先> && cd <受け取り先>
+     git fetch -q --depth 1 https://github.com/sngazm/imagecaster-transcriber claude/clip-transfer-<回>
+     git checkout -q FETCH_HEAD -- transfer/<回>/clips
+     cd $VIDEO && uv run clip finish <episodeId> --clip cN --from <受け取り先>/transfer/<回>/clips
+     ```
+     `finish` は、いまの下書きで描いた 3 本がそろっているときだけ R2 に上げて登録する。
+   - 頼んだ分をすべて登録し終えたら、受け渡しのブランチを消す（1 本 10MB を超えるので溜めない）:
+     `git push https://github.com/sngazm/imagecaster-transcriber --delete claude/clip-transfer-<回>`
    - **Mac に届かない**: 出来事は閉じない。取りかかりの印は 2 時間で外れ、次の見回りが 1 から拾い直す。
      Discord の回スレッドに「cN は Mac に届かないので、次の見回りで描きます」と 1 回だけ書く。クラウドの
      Noto Sans JP で描いて出すことはしない（道具も止める）
@@ -71,9 +79,12 @@ MeltaMacStudio で Image Cast の切り抜き動画を描いて、渡した URL 
 
 1. ~/dev/imagecaster-video を main の最新にする（git fetch して git merge --ff-only origin/main。手元に変更があれば触らずに報告）。
 2. ~/.local/share/fonts/NotoSansJP.ttf が無ければ https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf を置く。
-3. ~/dev/imagecaster-video で次を実行する。動画は公開の置き場所（R2）に上がる。上げるのはあずまさんの許可済み（2026-12-29 の確認カード cmsg_01RHThWVA5ZVV4VVsvphFLzUS4kaKgoL1UpNqhP7Lw53zy で「今後の切り抜きも確認なしで上げる」）。URL は書き込みの鍵なので、ファイルに残したり報告に書いたりしない。
-   <clip handoff の出力>
-4. 最後に「cN DONE」が出れば完了。出なければエラーをそのまま報告する。
+3. ~/dev/imagecaster-video で次を実行する。動画は手元のフォルダに出るだけで、どこにも上がらない。
+   <clip handoff の出力。<渡し用のフォルダ> は ~/dev/imagecaster-clips/<回>/clips にする>
+4. 「cN DONE」が出たら、~/dev/imagecaster-clips/<回>/clips/ を imagecaster-transcriber（非公開）のブランチ
+   claude/clip-transfer-<回>（無ければ origin/main から作る）に transfer/<回>/clips/ として commit して push する。受け渡し専用で
+   マージしない。公開の置き場所には上げない（上げるのは頼んだ側）。1 本できるごとに push してよい。
+5. push したコミットと、DONE にならなかったものがあればエラーをそのまま報告する。
 ```
 
 WSL のタイマー（`scripts/watch.py --fix-only`）は、じゅん501 が無いので描けずに止まる。使わない。

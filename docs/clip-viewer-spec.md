@@ -346,7 +346,7 @@ uv run --with playwright python scripts/glyph-parity.py
    文字起こしが済んだ最新の回は、同じエージェントが下書きまで作っておく（`ops/handlers/transcript.md`）
 2. `clip handoff` が出したコマンドを MeltaMacStudio で動かす（じゅん501 が Mac にしか無い）。`clip render` が下書きを取り、区間の並びのとおりに繋いで、縦・横・正方形で
    描く。**区切りも文字も決め直さない。** LLM は呼ばない。判断が無いので Claude Code も開かない
-3. 3 本を R2 に上げ、クラウドの `clip finish` が版として登録する。描いている間に OK が取り消されて直されていたら、
+3. Mac は 3 本を非公開のリポジトリのブランチに push し、クラウドの `clip finish --from` が R2 に上げて版として登録する。描いている間に OK が取り消されて直されていたら、
    登録は弾かれる
 
 速さは、あとから掛けない。フレーム i に時刻 i × 速さ ÷ 30 を描かせ、それを 30fps として書き出す。
