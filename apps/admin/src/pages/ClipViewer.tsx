@@ -66,7 +66,8 @@ export function ClipViewer() {
       ]);
       setClip(c);
       setDraft(d);
-      setAudioUrl(ep.audioUrl || null);
+      // 配信を移す前の回は audioUrl が無い。切り抜きを作るときに写した音声（clip-refresh.py）を使う
+      setAudioUrl(ep.audioUrl || ep.transcriptUrl?.replace(/transcript\.vtt$/, "audio.mp3") || null);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "読み込めませんでした");

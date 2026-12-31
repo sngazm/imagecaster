@@ -10,6 +10,7 @@ imagecaster-video のフォルダで、その環境の Python で動かす（num
   文字は変えない。このあと `clip subs` / `clip draft` が書き直したものを読む
 - 渡した区間を 1 文ずつ出す。[話者] の横の数字は、あずまの声が鉄塔より何 dB 大きいか。
   文字起こしの話者と音量が食い違う行に !! が付く（2 人が同時に喋ると付くことがある）
+- 話者別トラックが無い回は、clip-refresh.py がモデルで分けて置いた tracks.zip の声を使う
 """
 
 import difflib
@@ -17,6 +18,7 @@ import json
 import subprocess
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +32,15 @@ SENTENCE_END = "。？！"
 def fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "imagecaster-ops/1"})
     return urllib.request.urlopen(req, timeout=120).read()
+
+
+def separated(folder: Path, base: str, labels: list[dict]) -> dict[str, str]:
+    """tracks.zip（Track1.m4a …）を取り出して、話者名 → ファイル。"""
+    zipped = folder / "tracks.zip"
+    if not zipped.exists():
+        zipped.write_bytes(fetch(f"{base}/tracks.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        return {t["label"]: z.extract(f"Track{t['track']}.m4a", folder / "tracks") for t in labels}
 
 
 def samples(url: str) -> np.ndarray:
@@ -131,6 +142,8 @@ def main() -> None:
     base = f"{PUBLIC}/{folder.name}"
     meta = json.loads(fetch(f"{base}/meta.json"))
     tracks = {t["label"]: t["url"] for t in meta.get("speakerTrackFiles") or []}
+    if not tracks and meta.get("tracksUploadedAt"):
+        tracks = separated(folder, base, meta.get("speakerTracks") or [])
     if set(tracks) != {"あずま", "鉄塔"}:
         raise SystemExit(f"話者別トラックが 2 人分ありません: {list(tracks)}")
 
