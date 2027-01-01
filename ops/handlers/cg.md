@@ -16,8 +16,7 @@
 ## 手順
 
 1. **もう届いていないか先に見る**（前の実行が頼んだ分が届いていることがある）:
-   `git ls-remote https://github.com/sngazm/imagecaster-transcriber claude/cg-transfer-<回>` があれば取ってきて
-   `transfer/<回>/cg/cN.mp4` を探す。全部そろっていれば 4 へ。
+   `python3 ops/bin/clip-inbox.py get <回> cg <受け取り先>` で `cN.mp4` と `cN_mid.png` が来るか見る。全部そろっていれば 4 へ。
 2. MeltaMacStudio に頼む。`start_remote_control`（`environment_id` は `env_01BWPRpYxUV4dy45rJ8hgK5e`、
    フォルダ `/Users/sngazm/dev`、`model` は `claude-opus-5-6`）に、下の「Mac への頼み方」を埋めて渡す。
    CG の場面を書く担当は Claude Opus 5.6（2026-12-23 あずまさん「gpt astra から opus 5.6 に引き継いで」）。
@@ -39,8 +38,7 @@
      出た `cgs[0].at` を使う**（頭の寄せ方を揃えるため）
    - すでに OK が出ている（`approved` / `rendered`）ものには足さない。Discord に「cN は先に OK が出ていたので
      CG なしのまま」と書く（あずまさんが OK を取り消せば足せる）
-   - 頼んだ分をすべて R2 に置いたら、受け渡しのブランチを消す:
-     `git push https://github.com/sngazm/imagecaster-transcriber --delete claude/cg-transfer-<回>`
+   - 頼んだ分をすべて R2 に置いたら、受け渡し用フォルダを空にする: `python3 ops/bin/clip-inbox.py clear <回> cg`
 5. **見直す**。あずまさんの OK は待たない（2026-12-28 決定）ので、ここが投稿前の最後の目になる。1 本ずつ、いまの下書き
    （`GET …/clips/cN/draft`）で確かめる:
    - 話者が合っているか。話の内容と噛み合わなければ、話者別トラック（Nextcloud の収録フォルダ）の音量で確かめる
@@ -60,7 +58,7 @@
 ## Mac への頼み方（Remote Control に渡す文）
 
 ```
-MeltaMacStudio で Image Cast #<回> の切り抜き用 CG（6 秒）を <本数> 本描いて、クラウドに渡せるように git で push してください。途中で止めないでください。
+MeltaMacStudio で Image Cast #<回> の切り抜き用 CG（6 秒）を <本数> 本描いて、Nextcloud の受け渡し用フォルダに置いてください。途中で止めないでください。
 
 1. ~/dev/imagecaster-video を最新にする（無ければ git clone https://github.com/sngazm/imagecaster-video ~/dev/imagecaster-video）。cg/README.md を読む（見た目の決まりと手順）。
 2. cg/bin/new.sh <回> で作業場所を作り、~/dev/imagecaster-cg/<回>/scenes.py に次の場面を関数 c1, c2 … として、Codex などに渡さず自分で書く。見本は cg/examples/s296.py と cg/examples/s295_opus.py、人物の組み方は cg/lib/parts.py。
@@ -68,7 +66,7 @@ MeltaMacStudio で Image Cast #<回> の切り抜き用 CG（6 秒）を <本数
    …
 3. 1 本ずつ cg/bin/mid.sh <回> cN 0,90,179 <color> で試し描きし、work/mid/cN_*.png を自分の目で見る。何の場面か一目で分かるか、動作が 1 つか、頭・手・要の小物が上から 25%〜82% に収まっているか（上は見出しの札、下は字幕に隠れる）、腕や脚が崩れていないかを確かめ、だめなら直して描き直す。
 4. cg/bin/render.sh <回> cN <color> で本番を描く（3 本ずつ並べてよい）。最後に "cN DONE" が出れば完了。FAIL ならログを見て直す。
-5. 1 本できるごとに、video/cN.mp4 と video/cN_mid.png を imagecaster-transcriber のブランチ claude/cg-transfer-<回>（origin にあればそれ、無ければ main から作る）に transfer/<回>/cg/ として commit して push する。~/dev のクローンは使わず、/tmp の新しいフォルダに git clone --depth 1 したものから push する。受け渡し専用でマージしない。描画を裏で走らせても、全部終わるまでターンを終えない。
-6. git ls-remote で origin のブランチが push したコミットになっているのを確かめたら、~/dev/imagecaster-cg/<回>/work/（今回の描画で溜まった作業ファイル。作り直せる）と /tmp のクローンを消す。scenes.py と video/ は残し、ほかの回のフォルダには触らない。
-7. push したコミットの hash と、各本の所要時間を報告する。
+5. 1 本できるごとに、video/cN.mp4 と video/cN_mid.png を rclone copy で nextcloud:clip-transfer/<回>/cg/ に置く（この Mac の rclone に nextcloud という接続がある）。2020_ImageCast（鉄塔さんとの共有）には書かない。描画を裏で走らせても、全部終わるまでターンを終えない。
+6. 置けたのを rclone lsl で大きさまで確かめたら、~/dev/imagecaster-cg/<回>/work/ の中の途中の出力（cache の npz、コマの png・exr、ログ。作り直せる）を消す。scenes.py と video/ は残し、ほかの回のフォルダには触らない。
+7. 置けたものと、各本の所要時間を報告する。
 ```
