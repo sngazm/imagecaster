@@ -9,22 +9,20 @@
 書体（じゅん501、2026-12-22 決定）は MeltaMacStudio にだけ入っている。サーバーで使うのは別契約なのでクラウドへは写さず、描くのは Mac。
 クラウドは頼むところと登録するところを受け持つ。Mac に管理画面の鍵は渡さない。
 
-**Mac は公開の置き場所（R2）に上げない。描いた動画は非公開のリポジトリ（imagecaster-transcriber のブランチ
-`claude/clip-transfer-<回>`）に push し、上げるのはクラウド**（2027-01-01 あずまさん「ok」。Mac から直に上げる形は、
-Mac の自動の確認が毎回止め、そのたびにカードを押してもらうことになっていた）。
+**Mac は公開の置き場所（R2）に上げない。描いた動画は Nextcloud の受け渡し用フォルダ（あずまさん自身の領域の
+`clip-transfer/<回>/clips/`）に rclone で置き、R2 に上げるのはクラウド**（2027-01-01。Mac から R2 に直に上げる形は、
+Mac の自動の確認が毎回止める。GitHub のブランチで渡す形は履歴に溜まる）。
 
 1. `VIDEO=$(ops/bin/setup-video.sh)`。先に、前の実行が頼んだぶんが届いていないかを見る（下の「受け取る」）。
-   届いていれば登録されて `rendered` になる（→ 3 へ）。「まだ届いていません」（終了コード 2）かブランチが無ければ 2 へ。
+   届いていれば登録されて `rendered` になる（→ 3 へ）。「まだ届いていません」（終了コード 2）なら 2 へ。
 2. `cd $VIDEO && uv run clip handoff <episodeId> --clip <clipId>` が、Mac で動かすコマンドを出す。
    MeltaMacStudio の Remote Control（`environment_id` は `env_01BWPRpYxUV4dy45rJ8hgK5e`、フォルダ
    `/Users/sngazm/dev`）に、下の「Mac への頼み方」に入れて渡す。何本かあれば 1 回にまとめる。
    - 待つ間は「受け取る」を 1 分おきくらいに試し、届いたら登録する。報告が来るのを待たない（3 本で 5 分前後）
-   - **受け取る**（作業用の空のフォルダ `<受け取り先>` で）:
+   - **受け取る**（`<受け取り先>` は手元の空のフォルダ。何度動かしても、新しいぶんだけ取る）:
      ```bash
-     git init -q <受け取り先> && cd <受け取り先>
-     git fetch -q --depth 1 https://github.com/sngazm/imagecaster-transcriber claude/clip-transfer-<回>
-     git checkout -q FETCH_HEAD -- transfer/<回>/clips
-     cd $VIDEO && uv run clip finish <episodeId> --clip cN --from <受け取り先>/transfer/<回>/clips
+     python3 ops/bin/clip-inbox.py get <回> clips <受け取り先>
+     cd $VIDEO && uv run clip finish <episodeId> --clip cN --from <受け取り先>
      ```
      `finish` は、いまの下書きで描いた 3 本がそろっているときだけ R2 に上げて登録する。
    - 登録できたら `python3 ops/bin/clip-movies.py <回> cN …` で、鉄塔さんの Nextcloud の、その回の音声データと同じ
@@ -32,8 +30,7 @@ Mac の自動の確認が毎回止め、そのたびにカードを押しても�
      それぞれの回の音声データとかあるから、それと同じフォルダに…ローカルには入れないようにしておく」）。
      収録日が 1 つに決まらないと言われたら、候補の中から公開日の少し前のものを `--folder` で指定する。
      元からあるファイルには触らない
-   - 頼んだ分をすべて残し終えたら、受け渡しのブランチを消す（1 本 10MB を超えるので溜めない）:
-     `git push https://github.com/sngazm/imagecaster-transcriber --delete claude/clip-transfer-<回>`
+   - 頼んだ分をすべて残し終えたら、受け渡し用フォルダを空にする: `python3 ops/bin/clip-inbox.py clear <回> clips`
    - **Mac に届かない**: 出来事は閉じない。取りかかりの印は 2 時間で外れ、次の見回りが 1 から拾い直す。
      Discord の回スレッドに「cN は Mac に届かないので、次の見回りで描きます」と 1 回だけ書く。クラウドの
      Noto Sans JP で描いて出すことはしない（道具も止める）
@@ -80,19 +77,19 @@ OK と一緒に枠を入れるのは `node ops/bin/clip-approve.mjs`。過去回
 ### Mac への頼み方（Remote Control に渡す文）
 
 ```
-MeltaMacStudio で Image Cast の切り抜き動画を描いて、クラウドに渡せるように git で push してください。途中で止めないでください。
+MeltaMacStudio で Image Cast の切り抜き動画を描いて、Nextcloud の受け渡し用フォルダに置いてください。途中で止めないでください。
 
 1. ~/dev/imagecaster-video を main の最新にする（git fetch して git merge --ff-only origin/main。手元に変更があれば触らずに報告）。
 2. ~/.local/share/fonts/NotoSansJP.ttf が無ければ https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf を置く。
 3. ~/dev/imagecaster-video で次を実行する。動画は手元のフォルダに出るだけで、どこにも上がらない。
    <clip handoff の出力。<渡し用のフォルダ> は ~/dev/imagecaster-clips/<回>/clips にする>
-4. 「cN DONE」が出たら、imagecaster-transcriber（非公開）を /tmp の新しいフォルダに git clone --depth 1 し、ブランチ
-   claude/clip-transfer-<回>（origin にあればそれ、無ければ main から作る）に ~/dev/imagecaster-clips/<回>/clips/ を
-   transfer/<回>/clips/ として commit して push する。受け渡し専用でマージしない。公開の置き場所には上げない
-   （上げるのは頼んだ側）。1 本できるごとに push してよい。
-5. git ls-remote で origin のブランチが push したコミットになっているのを確かめたら、今回自分で作った
-   ~/dev/imagecaster-clips/<回>/ と /tmp のクローンを消す（動画を手元に残さない決まり）。ほかのフォルダは消さない。
-6. push したコミットと、DONE にならなかったものがあればエラーをそのまま報告する。
+4. 「cN DONE」が出たら、1 本ごとに rclone で受け渡し用フォルダに置く（この Mac の rclone に nextcloud という接続がある）。
+   rclone copy ~/dev/imagecaster-clips/<回>/clips/cN nextcloud:clip-transfer/<回>/clips/cN
+   2020_ImageCast（鉄塔さんとの共有）にも、公開の置き場所にも書かない（そこへ置くのは頼んだ側）。
+5. rclone check ~/dev/imagecaster-clips/<回>/clips nextcloud:clip-transfer/<回>/clips --size-only --one-way で
+   そろっているのを確かめたら、今回自分で作った ~/dev/imagecaster-clips/<回>/ を消す（動画を手元に残さない決まり）。
+   頼んだ側が先に受け取って消していて check に出ないものは、置いたときに成功していれば消してよい。ほかのフォルダは消さない。
+6. 置けたものと、DONE にならなかったものがあればエラーをそのまま報告する。
 ```
 
 WSL のタイマー（`scripts/watch.py --fix-only`）は、じゅん501 が無いので描けずに止まる。使わない。
