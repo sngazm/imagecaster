@@ -90,6 +90,7 @@ MeltaMacStudio で Image Cast の切り抜き動画を描いて、Nextcloud の�
 5. rclone check ~/dev/imagecaster-clips/<回>/clips nextcloud:clip-transfer/<回>/clips --size-only --one-way で
    そろっているのを確かめたら、今回自分で作った ~/dev/imagecaster-clips/<回>/ を消す（動画を手元に残さない決まり）。
    頼んだ側が先に受け取って消していて check に出ないものは、置いたときに成功していれば消してよい。ほかのフォルダは消さない。
+   描画は ~/dev/imagecaster-video/out/ にも同じ動画（<回>-cN-…）を残すので、今回描いたぶんだけそれも消す。ほかの回のものには触らない。
 6. 置けたものと、DONE にならなかったものがあればエラーをそのまま報告する。
 ```
 
