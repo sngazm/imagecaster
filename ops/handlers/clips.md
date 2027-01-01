@@ -27,7 +27,12 @@ Mac の自動の確認が毎回止め、そのたびにカードを押しても�
      cd $VIDEO && uv run clip finish <episodeId> --clip cN --from <受け取り先>/transfer/<回>/clips
      ```
      `finish` は、いまの下書きで描いた 3 本がそろっているときだけ R2 に上げて登録する。
-   - 頼んだ分をすべて登録し終えたら、受け渡しのブランチを消す（1 本 10MB を超えるので溜めない）:
+   - 登録できたら `python3 ops/bin/clip-movies.py <回> cN …` で、鉄塔さんの Nextcloud の、その回の音声データと同じ
+     フォルダ（`record_<年>/<収録日>/shorts/`）に残す（2027-01-01 あずまさん「鉄塔さんのネクストクラウドに
+     それぞれの回の音声データとかあるから、それと同じフォルダに…ローカルには入れないようにしておく」）。
+     収録日が 1 つに決まらないと言われたら、候補の中から公開日の少し前のものを `--folder` で指定する。
+     元からあるファイルには触らない
+   - 頼んだ分をすべて残し終えたら、受け渡しのブランチを消す（1 本 10MB を超えるので溜めない）:
      `git push https://github.com/sngazm/imagecaster-transcriber --delete claude/clip-transfer-<回>`
    - **Mac に届かない**: 出来事は閉じない。取りかかりの印は 2 時間で外れ、次の見回りが 1 から拾い直す。
      Discord の回スレッドに「cN は Mac に届かないので、次の見回りで描きます」と 1 回だけ書く。クラウドの
@@ -75,16 +80,19 @@ OK と一緒に枠を入れるのは `node ops/bin/clip-approve.mjs`。過去回
 ### Mac への頼み方（Remote Control に渡す文）
 
 ```
-MeltaMacStudio で Image Cast の切り抜き動画を描いて、渡した URL に置いてください。途中で止めないでください。
+MeltaMacStudio で Image Cast の切り抜き動画を描いて、クラウドに渡せるように git で push してください。途中で止めないでください。
 
 1. ~/dev/imagecaster-video を main の最新にする（git fetch して git merge --ff-only origin/main。手元に変更があれば触らずに報告）。
 2. ~/.local/share/fonts/NotoSansJP.ttf が無ければ https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf を置く。
 3. ~/dev/imagecaster-video で次を実行する。動画は手元のフォルダに出るだけで、どこにも上がらない。
    <clip handoff の出力。<渡し用のフォルダ> は ~/dev/imagecaster-clips/<回>/clips にする>
-4. 「cN DONE」が出たら、~/dev/imagecaster-clips/<回>/clips/ を imagecaster-transcriber（非公開）のブランチ
-   claude/clip-transfer-<回>（無ければ origin/main から作る）に transfer/<回>/clips/ として commit して push する。受け渡し専用で
-   マージしない。公開の置き場所には上げない（上げるのは頼んだ側）。1 本できるごとに push してよい。
-5. push したコミットと、DONE にならなかったものがあればエラーをそのまま報告する。
+4. 「cN DONE」が出たら、imagecaster-transcriber（非公開）を /tmp の新しいフォルダに git clone --depth 1 し、ブランチ
+   claude/clip-transfer-<回>（origin にあればそれ、無ければ main から作る）に ~/dev/imagecaster-clips/<回>/clips/ を
+   transfer/<回>/clips/ として commit して push する。受け渡し専用でマージしない。公開の置き場所には上げない
+   （上げるのは頼んだ側）。1 本できるごとに push してよい。
+5. git ls-remote で origin のブランチが push したコミットになっているのを確かめたら、今回自分で作った
+   ~/dev/imagecaster-clips/<回>/ と /tmp のクローンを消す（動画を手元に残さない決まり）。ほかのフォルダは消さない。
+6. push したコミットと、DONE にならなかったものがあればエラーをそのまま報告する。
 ```
 
 WSL のタイマー（`scripts/watch.py --fix-only`）は、じゅん501 が無いので描けずに止まる。使わない。

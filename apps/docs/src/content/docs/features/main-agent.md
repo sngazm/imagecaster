@@ -29,6 +29,7 @@ ops/
     ├── events.mjs        # 出来事の一覧・取りかかり・結果（API を叩くだけ）
     ├── clip-approve.mjs  # 見直した切り抜きに OK を付け、空いた枠に予約する
     ├── clip-stock.mjs    # 過去回の切り抜きが切れる前に、次の回を作る出来事を積む
+    ├── clip-movies.py    # 登録した動画を Nextcloud の、その回の音声と同じフォルダに残す
     ├── clip-refresh.py   # 過去回の文字起こしを取り直し、話者名を付ける（トラックの無い回はモデルで声を分ける）
     ├── clip-tracks.py    # 過去回の字の時刻を揃え、話者をトラックの音量で確かめる
     ├── site-news.mjs     # image.club のお知らせを読み書きし、Discord に報告する
