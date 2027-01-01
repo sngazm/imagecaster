@@ -4,16 +4,16 @@
 //
 //   node ops/bin/clip-stock.mjs [--add]     --add を付けなければ見るだけ
 //
-// 昼 12:00 がこの先 4 日埋まっていないか、最新回が尽きた朝 8:00 の空きが 36 時間以内に迫っていれば「少ない」。
-// 1 回から作るのは昼の 2 本と、いま空いている朝のぶん（data.count）。数え方は clip-slots.mjs の pastStock。
-// 朝が 12 時間以内に迫っても空いているときだけ、いちばん先の予約になっている過去回の 1 本を移す。
+// 枠は昼 12:00 と夕方 18:00 の毎日と、最新回が尽きた朝 8:00（2027-01-01 あずまさん「もうちょいばらけさせたいな。
+// 一日3本にするか」）。まず予約済みの過去回を並べ直し、同じ回が同じ日・続く日に出ないように散らす。そのうえで
+// この先 4 日に空きが残れば「少ない」。並べ方と数え方は clip-slots.mjs の spreadPast。
 // 作るのは 1 回ぶんずつ。次の回は、切り抜きをまだ出していない過去回の中から毎回くじで選ぶ
 // （2026-12-31 あずまさん「過去回はもっとランダムで昔の回が出るようにしたいな」）。ゲスト回は出さない。
 // 話者別トラックの無い昔の回も選ぶ（clip-refresh.py が 2 人の声を分けるモデルで名前を付ける）。
 //
 // 環境変数: CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET、CLOUDFLARE_API_TOKEN（予約の時刻を書き換える）
 
-import { allClips, call, jst, latestEpisode, pastStock, takenSlots } from "./clip-slots.mjs";
+import { CLIPS_PER_EPISODE, allClips, call, jst, latestEpisode, spreadPast, takenSlots } from "./clip-slots.mjs";
 
 const OBJECTS = `https://api.cloudflare.com/client/v4/accounts/${
   process.env.CF_ACCOUNT_ID ?? "f79879b4bd3520260744db022329425d"
@@ -32,25 +32,25 @@ const add = process.argv.includes("--add");
 const { episodes } = await call("GET", "/episodes");
 const latest = latestEpisode(episodes);
 const byEpisode = await allClips(episodes);
-const taken = takenSlots(byEpisode);
 const now = Date.now();
 const past = episodes.filter((e) => /^\d+$/.test(e.id) && e.id !== latest.id);
 
-for (const t of pastStock(latest, now, taken).rescue) {
-  const last = past
-    .flatMap((e) => byEpisode.get(e.id).map((m) => ({ e, m })))
-    .filter(({ m }) => m.status === "rendered" && Date.parse(m.publishAt ?? "") > t)
-    .sort((a, b) => Date.parse(b.m.publishAt) - Date.parse(a.m.publishAt))[0];
-  if (!last) break;
-  const from = Date.parse(last.m.publishAt);
-  console.log(`朝の空きへ移す: #${last.e.id} ${last.m.id} ${jst(from)} → ${jst(t)}${add ? "" : "（--add で実行）"}`);
-  if (add) await reschedule(last.e.id, last.m.id, t);
-  last.m.publishAt = new Date(t).toISOString();
-  taken.delete(from);
-  taken.add(t);
+// 番号の無い回（特別回など）の予約も、過去回ではないものとして避ける
+const taken = takenSlots(new Map([...byEpisode].filter(([id]) => !past.some((e) => e.id === id))));
+const posted = past.flatMap((e) =>
+  byEpisode
+    .get(e.id)
+    .filter((m) => m.publishAt && ["approved", "rendered", "published"].includes(m.status))
+    .map((m) => ({ episode: e.id, id: m.id, at: Date.parse(m.publishAt), movable: m.status === "rendered" })),
+);
+const { moves, free, low } = spreadPast(latest, now, posted, taken);
+for (const { clip, to } of moves) {
+  console.log(`並べ直す: #${clip.episode} ${clip.id} ${jst(clip.at)} → ${jst(to)}${add ? "" : "（--add で実行）"}`);
 }
+// 早い時刻から書く。途中で止まっても、次の見回りが続きを直す
+if (add) for (const { clip, to } of moves) await reschedule(clip.episode, clip.id, to);
 
-const { free, low, count } = pastStock(latest, now, taken);
+const count = CLIPS_PER_EPISODE;
 if (free.length > 0) console.log(`空いている枠: ${free.map(jst).join("、")}`);
 if (!low) {
   console.log("在庫あり");
