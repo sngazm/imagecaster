@@ -8,8 +8,8 @@
 // ボツ・OK 済み・投稿済みは飛ばす。予定つきの draft は、番号で名指ししたときだけその時刻のまま OK にする。
 //
 // 枠: 朝 8:00 JST は最新回。公開の翌朝から 5 日、1 日 1 本。入りきらない分は、その 5 日のあとの昼 12:00。
-//     --past は過去回用で、1 回につき 2 本を早い順に空いた昼 12:00 へ。3 本目からは最新回が尽きた
-//     朝 8:00（3 日先まで）へ、朝が空いていなければ昼へ。
+//     --past は過去回用で、空いた昼 12:00・夕方 18:00 と、最新回が尽きた朝 8:00（3 日先まで）へ早い順に。
+//     同じ回は 2 日以上空ける。入れたあとも、見回りの clip-stock.mjs がほかの回と並べ直す。
 //     最新回でない回は、付け忘れても過去回として扱う。1 つの枠に 2 本入れない。
 //
 // OK を付けると clip.approved が積まれる。この実行が続けて描くので、取りかかりの印まで付けて id を出す。
@@ -25,7 +25,6 @@ import {
   NOON,
   allClips,
   call,
-  isMorning,
   jst,
   latestEpisode,
   nextAt,
@@ -116,9 +115,9 @@ const taken = takenSlots(byEpisode);
 const earliest = Math.max(Date.now() + LEAD, Date.parse(episode.publishAt ?? "") || 0);
 const lastMorning = nextAt(MORNING, Date.parse(episode.publishAt ?? "") || Date.now()) + (MORNINGS - 1) * DAY;
 
-let noonsUsed = (byEpisode.get(episodeId) ?? []).filter(
-  (m) => m.status !== "draft" && m.status !== "rejected" && m.publishAt && !isMorning(Date.parse(m.publishAt)),
-).length;
+const times = (byEpisode.get(episodeId) ?? [])
+  .filter((m) => m.status !== "draft" && m.status !== "rejected" && m.publishAt)
+  .map((m) => Date.parse(m.publishAt));
 
 for (const meta of targets) {
   const { heading } = await call("GET", `/episodes/${episodeId}/clips/${meta.id}/draft`);
@@ -127,9 +126,9 @@ for (const meta of targets) {
   if (meta.publishAt && Date.parse(meta.publishAt) > Date.now() + LEAD) {
     at = Date.parse(meta.publishAt);
   } else if (past) {
-    at = pastSlotFor(latest, Date.now(), taken, noonsUsed);
+    at = pastSlotFor(latest, Date.now(), taken, times);
     taken.add(at);
-    if (!isMorning(at)) noonsUsed++;
+    times.push(at);
   } else {
     // 公開からしばらく経って下書きができたときも、朝の 5 本ぶんは確保する
     const until = Math.max(lastMorning, nextAt(MORNING, earliest) + (MORNINGS - 1) * DAY);
