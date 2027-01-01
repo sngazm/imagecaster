@@ -108,6 +108,16 @@ const clips = await mapLimit(upcoming, 3, async ({ ep, m }) => {
   };
 });
 
-writeFileSync(join(OUT, "schedule.json"), JSON.stringify({ generatedAt: new Date().toISOString(), clips }, null, 1));
+// 空いている枠に入る予定の、いま作っている回
+const { events } = await get("/events?status=open&limit=100");
+const making = new Map();
+for (const e of events.filter((e) => ["clip.stock_low", "clip.cg_needed", "clip.approved"].includes(e.type))) {
+  const ep = episodes.find((x) => x.id === e.episodeId);
+  if (!ep || clips.some((c) => c.episodeId === ep.id)) continue;
+  making.set(ep.id, { episodeId: ep.id, title: ep.title, count: e.data?.count ?? making.get(ep.id)?.count ?? null });
+}
+
+const body = { generatedAt: new Date().toISOString(), clips, making: [...making.values()] };
+writeFileSync(join(OUT, "schedule.json"), JSON.stringify(body, null, 1));
 for (const c of clips) console.log(`${c.publishAt}  #${c.episodeId} ${c.clipId}  ${c.label}`);
 console.log(`${clips.length} 本 → ${join(OUT, "schedule.json")}`);
